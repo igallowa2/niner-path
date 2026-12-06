@@ -28,6 +28,7 @@ import { CatalogNotFoundError, getCourse, getProgram, listColleges, listCourses,
 import { TtlCache } from './cache'
 import { ApiError, isConfigured } from './errors'
 import { searchOnet } from './onet'
+import { rateLimit, type RateLimitOptions } from './rateLimit'
 
 export interface AppConfig {
   adzunaAppId?: string
@@ -38,12 +39,16 @@ export interface AppConfig {
   fetchImpl?: typeof fetch
   /** Swappable clock so tests can check cache expiry. */
   now?: () => number
+  /** Per-client limit for the routes that spend Adzuna / O*NET quota. */
+  searchRateLimit?: Pick<RateLimitOptions, 'max' | 'windowMs'>
 }
 
 export const MAX_QUERY_LENGTH = 100
 const MAX_PAGE = 50
 const JOBS_TTL_MS = 10 * 60 * 1000 // 10 minutes: listings change often
 const CAREERS_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours: O*NET updates quarterly
+// 30 searches per minute per client: plenty for a person, stops a script from draining our quota.
+const SEARCH_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 }
 
 /** Reads a text query parameter, trimmed. Throws bad_request if required and missing, or too long. */
 function readText(req: Request, name: string, label: string, required: boolean): string {
@@ -72,6 +77,10 @@ export function createApp(config: AppConfig = {}) {
   const app = express()
   app.disable('x-powered-by')
   app.use(express.json())
+
+  // Security (docs/security-analysis.md, S2): limit how fast one client can spend our API quotas.
+  const searchLimiter = rateLimit({ ...SEARCH_RATE_LIMIT, ...config.searchRateLimit, now: config.now })
+  app.use(['/api/jobs', '/api/careers'], searchLimiter)
 
   app.get('/api/health', (_req, res) => {
     res.json({
