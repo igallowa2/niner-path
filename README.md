@@ -2,14 +2,16 @@
 
 Niner Path is an academic and career planning app for UNC Charlotte students. It brings degree progress, course planning, job tracking, and campus involvement into one place.
 
-This repository holds our ITSC 3155 Sprint 1 work. The feature built in Sprint 1 is the **Job Tracker**: students can add job applications, see them in a list, update their status, and find them again after a refresh.
+This repository contains our ongoing ITSC 3155 team project. The application includes a Job Tracker for managing job applications, Find jobs for searching job listings, and Explore Careers for discovering career opportunities.
 
 ## Tech stack
 
 - React 19 + TypeScript
 - Vite (dev server and build)
+- Express API server
+- SQLite (local database)
+- Prisma ORM (database management and migrations)
 - Vitest + React Testing Library (tests)
-- Browser localStorage (saves data for Sprint 1)
 
 ## Install dependencies
 
@@ -40,7 +42,7 @@ What it does:
   - **Cancel** closes the form without saving.
 - **See your applications.** Each card shows company, role, location, job type, industry, deadline, and a colored status badge. If there are none, an empty message appears.
 - **Change status.** Use the dropdown on any card (Saved, Applied, Interviewing, Offer, Rejected). The badge and the "last change" date update right away.
-- **Saved between visits.** Applications are stored in the browser, so they are still there after a refresh. The first visit shows three sample applications.
+- **Database persistence.** Applications are stored in the local SQLite database through the Express API and Prisma. Application data remains available after refreshing the page. The database can be populated with three sample applications using the Prisma seed script.
 
 Design reference: [Figma prototype](https://www.figma.com/make/mP7NjRr3GMpWn9unnK4zFH/Onboarding-User-Flow) (Job Tracker page).
 
@@ -52,12 +54,13 @@ Design reference: [Figma prototype](https://www.figma.com/make/mP7NjRr3GMpWn9unn
 npm test
 ```
 
-There are 14 tests in two files:
+There are currently 21 tests across 3 test files. All 21 tests passed in the latest test run.
 
-| Test file | What it checks |
-|-----------|----------------|
-| `src/lib/validation.test.ts` | Required fields, link format, blank link allowed |
-| `src/components/JobTracker.test.tsx` | Empty state, form opens, errors block saving, valid save adds a card with status "Saved", Cancel doesn't save, status change updates the badge, data survives a reload |
+| Test file | Tests | What it checks |
+|---|---:|---|
+| `server/applicationRepository.test.ts` | 7 | Database application repository operations |
+| `src/lib/validation.test.ts` | 6 | Required fields, link format, and validation |
+| `src/components/JobTracker.test.tsx` | 8 | Job Tracker interface, adding applications, and status changes |
 
 ### Manual test checklist
 
@@ -75,14 +78,35 @@ There are 14 tests in two files:
 ## Project structure
 
 ```
-src/
-  types.ts                         Application data shape and status list
-  lib/validation.ts                Form checks (required fields, link format)
-  lib/storage.ts                   Save/load from localStorage
-  lib/sampleData.ts                Sample applications for first load
-  components/JobTracker.tsx        Page: list, add, status change
-  components/AddApplicationForm.tsx
-  components/ApplicationCard.tsx
+niner-path/
+  prisma/
+    migrations/
+    dev.db
+    schema.prisma
+    seed.ts
+  server/
+    app.ts
+    applicationRepository.ts
+    applicationRepository.test.ts
+    db.ts
+    index.ts
+  src/
+    components/
+      AddApplicationForm.tsx
+      ApplicationCard.tsx
+      Dashboard.tsx
+      DegreeProgressCard.tsx
+      JobTracker.tsx
+      MyDegree.tsx
+    lib/
+      sampleData.ts
+      storage.ts
+      validation.ts
+    App.tsx
+    index.css
+    main.tsx
+    types.ts
+  ...
 ```
 
 ## AI usage disclosure
@@ -95,9 +119,14 @@ Co-pilot
 - **GitHub Copilot (VS Code)** with the **Figma MCP Server** to read our Figma Job Tracker frame and suggest components, layout, and an implementation plan.
 - **Claude** to help draft GitHub Issues from our user stories and to suggest starter code and tests for the Job Tracker.
 
-What our team did ourselves: reviewed every suggestion before using it, changed the code to fit our design and acceptance criteria, ran the tests and the manual checklist, and fixed problems we found (for example, a form layout overflow on narrow screens). Every team member can explain how the feature works.
+## What our team did ourselves:
 
-_Team: edit this section so it matches exactly what each tool did and what you changed._
+- Designed and developed the application features.
+- Implemented the frontend components and backend API.
+- Configured the SQLite database and Prisma migrations.
+- Tested the application and verified functionality.
+- Reviewed and modified AI-generated suggestions to fit our project requirements.
+
 
 ## Team
 
