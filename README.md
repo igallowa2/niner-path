@@ -15,11 +15,26 @@ This repository contains our ongoing ITSC 3155 team project. The application inc
 
 ## Install dependencies
 
-You need [Node.js](https://nodejs.org) 20 or newer.
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 npm install
 ```
+
+## Set up `.env`, the database, and API keys
+
+1. Copy the example file: `cp .env.example .env`
+2. Create your local database and load sample data:
+   ```bash
+   npm run db:migrate
+   npm run db:seed
+   ```
+3. For Find Jobs and Explore Careers, get free keys:
+   - Adzuna: https://developer.adzuna.com/signup (gives an **App ID** and an **App Key**)
+   - O*NET Web Services: https://services.onetcenter.org/developer/signup (gives an **API key**)
+4. Open `.env` and replace the `your-...` placeholders. Save the file.
+
+`.env` is in `.gitignore`: **never commit it**. Keys are only read by the server. They do not start with `VITE_`, so they are never sent to the browser. Without keys the app still runs; the search pages show "isn't set up yet."
 
 ## Run the app locally
 
@@ -27,7 +42,32 @@ npm install
 npm run dev
 ```
 
-Then open the link it prints (usually http://localhost:5173).
+This starts both the React app (http://localhost:5173) and the API server (http://localhost:3001). Open the React link. Vite forwards `/api/...` requests to the server.
+
+- `npm run server` (or `npm run dev:server`) starts only the API server; `npm run dev:web` starts only the React app.
+- Check the server: open http://localhost:3001/api/health (shows whether each service has a key, never the keys).
+
+## Find Jobs and Explore Careers (Sprint 2)
+
+- **Find Jobs** (sidebar): search real listings from Adzuna by keyword and location. **Save to tracker** adds a job to the Job Tracker as "Saved" with its posting link.
+- **Explore Careers** (sidebar): enter a major, interest, or keyword to see matching careers from O*NET. Click a career to search jobs with that title.
+- **Errors** show friendly messages: no results, bad key, free limit reached, service not responding, server not running.
+- **Caching**: the server remembers job searches for 10 minutes and career searches for 24 hours, so repeat searches don't use up free API calls.
+- **Attribution**: "Jobs by Adzuna" and the O*NET Web Services credit are shown as their terms require.
+
+API routes (our server):
+
+| Route | What it does |
+|-------|--------------|
+| `GET /api/applications` | All tracked applications (from the database) |
+| `POST /api/applications` | Add an application |
+| `PATCH /api/applications/:id/status` | Change an application's status |
+| `DELETE /api/applications/:id` | Delete an application |
+| `GET /api/jobs?what=&where=&page=` | Adzuna job search, simplified |
+| `GET /api/careers?keyword=` | O*NET career search, simplified |
+| `GET /api/health` | Which services are configured |
+
+**AI assistant: paused.** The Claude-based assistant is turned off to avoid API costs. Any future AI UI must check `features.aiAssistant` in `src/config/features.ts`, controlled by `VITE_ENABLE_AI_ASSISTANT` (default `false`).
 
 ## The implemented feature: Job Tracker
 
@@ -54,13 +94,26 @@ Design reference: [Figma prototype](https://www.figma.com/make/mP7NjRr3GMpWn9unn
 npm test
 ```
 
-There are currently 21 tests across 3 test files. All 21 tests passed in the latest test run.
+There are currently 150 tests across 16 test files. All 150 tests passed in the latest test run.
 
-| Test file | Tests | What it checks |
-|---|---:|---|
-| `server/applicationRepository.test.ts` | 7 | Database application repository operations |
-| `src/lib/validation.test.ts` | 6 | Required fields, link format, and validation |
-| `src/components/JobTracker.test.tsx` | 8 | Job Tracker interface, adding applications, and status changes |
+| Test file | Tests |
+|---|---:|
+| `server/app.test.ts` | 13 |
+| `server/applicationRepository.test.ts` | 9 |
+| `server/rateLimit.test.ts` | 3 |
+| `scripts/catalog/parse.test.ts` | 6 |
+| `src/components/DegreePages.test.tsx` | 8 |
+| `src/components/JobSearch.test.tsx` | 19 |
+| `src/components/JobTracker.test.tsx` | 13 |
+| `src/components/SaveToTracker.test.tsx` | 4 |
+| `src/lib/catalog/fromApi.test.ts` | 7 |
+| `src/lib/catalog/prereqParser.test.ts` | 16 |
+| `src/lib/catalog/progress.test.ts` | 16 |
+| `src/lib/catalog/skills.test.ts` | 4 |
+| `src/lib/findJobs.test.ts` | 12 |
+| `src/lib/jobs.test.ts` | 4 |
+| `src/lib/storage.test.ts` | 10 |
+| `src/lib/validation.test.ts` | 6 |
 
 ### Manual test checklist
 
@@ -81,24 +134,50 @@ There are currently 21 tests across 3 test files. All 21 tests passed in the lat
 niner-path/
   prisma/
     migrations/
-    dev.db
+    catalog.json
     schema.prisma
     seed.ts
+    seedCatalog.ts
+  scripts/
+    catalog/
+      parse.test.ts
   server/
+    adzuna.ts
     app.ts
     applicationRepository.ts
     applicationRepository.test.ts
+    cache.ts
+    catalogRepository.ts
     db.ts
+    errors.ts
     index.ts
+    onet.ts
+    rateLimit.ts
+    rateLimit.test.ts
   src/
     components/
+      degree/
+      find-jobs/
       AddApplicationForm.tsx
+      AppHeader.tsx
       ApplicationCard.tsx
+      CareerExplorer.tsx
+      CoursePlanner.tsx
       Dashboard.tsx
       DegreeProgressCard.tsx
       JobTracker.tsx
       MyDegree.tsx
+    config/
+      features.ts
+    data/
+      catalog/
+      sampleJobs.ts
     lib/
+      catalog/
+      api.ts
+      findJobs.ts
+      jobs.ts
+      profile.ts
       sampleData.ts
       storage.ts
       validation.ts
@@ -110,10 +189,6 @@ niner-path/
 ```
 
 ## AI usage disclosure
-
-We used AI tools during this sprint:
-Claude
-Co-pilot
 
 
 - **GitHub Copilot (VS Code)** with the **Figma MCP Server** to read our Figma Job Tracker frame and suggest components, layout, and an implementation plan.
