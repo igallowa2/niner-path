@@ -9,8 +9,8 @@ import type { Application } from '../types'
  * the real server or database. Its data survives unmount/re-render, like a real database.
  * `override` lets a test force a specific reply (for example, an error).
  */
-function fakeApi(override?: (method: string, url: string) => Response | undefined) {
-  let db: Application[] = []
+function fakeApi(override?: (method: string, url: string) => Response | undefined, seed: Application[] = []) {
+  let db: Application[] = [...seed]
   let nextId = 1
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -157,6 +157,30 @@ describe('Job Tracker: add an application', () => {
 })
 
 describe('Job Tracker: status, delete, and saving', () => {
+  it('shows a follow-up reminder and hides it when the status changes', async () => {
+    fakeApi(undefined, [{
+      id: 'old-application',
+      company: 'Acme',
+      role: 'Analyst',
+      location: '',
+      jobType: 'Internship',
+      industry: '',
+      deadline: '',
+      status: 'Applied',
+      postingUrl: '',
+      timeline: [{ status: 'Applied', date: '2020-01-01' }],
+    }])
+    render(<JobTracker />)
+
+    expect(await screen.findByRole('complementary', { name: 'Follow-up reminder' }))
+      .toHaveTextContent(/Applied \d+ days ago\. Send a follow-up\?/)
+
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText('Change status for Acme'), 'Interviewing')
+    expect(await screen.findByText('Interviewing', { selector: '[data-testid="status-badge"]' })).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Follow-up reminder' })).not.toBeInTheDocument()
+  })
+
   it('updates the status badge through the API', async () => {
     fakeApi()
     await renderTracker()

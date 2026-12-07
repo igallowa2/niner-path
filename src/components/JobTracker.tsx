@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { Application, ApplicationInput, Status } from '../types'
 import { appendApplication, deleteApplication, loadApplications, updateApplicationStatus } from '../lib/storage'
 import { AddApplicationForm } from './AddApplicationForm'
 import { ApplicationCard } from './ApplicationCard'
+import { FollowUpReminder } from './FollowUpReminder'
 
 type Notice = { kind: 'success' | 'error'; text: string } | null
 
@@ -102,7 +103,10 @@ export function JobTracker() {
       ) : (
         <div className="list">
           {apps.map((a) => (
-            <ApplicationCard key={a.id} app={a} onStatusChange={changeStatus} onDelete={removeApplication} />
+            <Fragment key={a.id}>
+              <FollowUpReminder app={a} />
+              <ApplicationCard app={a} onStatusChange={changeStatus} onDelete={removeApplication} />
+            </Fragment>
           ))}
         </div>
       )}
