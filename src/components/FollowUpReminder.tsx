@@ -13,10 +13,10 @@ export function FollowUpReminder({ app, now }: FollowUpReminderProps) {
   if (!appliedEntry) return null
 
   const days = daysSinceApplying(appliedEntry.date, now)
-  if (days < 14) return null
+  if (!Number.isFinite(days) || days < 14) return null
 
   return (
-    <aside className="follow-up-reminder" aria-label="Follow-up reminder">
+    <aside className="follow-up-reminder" aria-label={`Follow-up reminder for ${app.company}`}>
       Applied {days} days ago. Send a follow-up?
     </aside>
   )

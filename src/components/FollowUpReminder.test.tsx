@@ -21,7 +21,7 @@ describe('FollowUpReminder', () => {
   it('shows the days since applying after 14 days', () => {
     render(<FollowUpReminder app={application} now={new Date(2026, 10, 17)} />)
 
-    expect(screen.getByRole('complementary', { name: 'Follow-up reminder' }))
+    expect(screen.getByRole('complementary', { name: 'Follow-up reminder for Acme' }))
       .toHaveTextContent('Applied 16 days ago. Send a follow-up?')
   })
 
@@ -34,6 +34,16 @@ describe('FollowUpReminder', () => {
     rerender(
       <FollowUpReminder
         app={{ ...application, status: 'Interviewing' }}
+        now={new Date(2026, 10, 17)}
+      />,
+    )
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
+
+  it('hides when the applied date cannot be read', () => {
+    render(
+      <FollowUpReminder
+        app={{ ...application, timeline: [{ status: 'Applied', date: 'not-a-date' }] }}
         now={new Date(2026, 10, 17)}
       />,
     )

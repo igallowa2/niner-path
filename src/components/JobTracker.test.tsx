@@ -172,13 +172,13 @@ describe('Job Tracker: status, delete, and saving', () => {
     }])
     render(<JobTracker />)
 
-    expect(await screen.findByRole('complementary', { name: 'Follow-up reminder' }))
+    expect(await screen.findByRole('complementary', { name: 'Follow-up reminder for Acme' }))
       .toHaveTextContent(/Applied \d+ days ago\. Send a follow-up\?/)
 
     const user = userEvent.setup()
     await user.selectOptions(screen.getByLabelText('Change status for Acme'), 'Interviewing')
     expect(await screen.findByText('Interviewing', { selector: '[data-testid="status-badge"]' })).toBeInTheDocument()
-    expect(screen.queryByRole('complementary', { name: 'Follow-up reminder' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: 'Follow-up reminder for Acme' })).not.toBeInTheDocument()
   })
 
   it('updates the status badge through the API', async () => {
