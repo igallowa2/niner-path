@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { getProfile, profileInitials, profileSummary } from '../lib/profile'
 import { BellIcon, ChevronDownIcon } from './icons'
 
-/** "Welcome back, Ivory" bar with notifications and the account menu. Reusable on any page. */
+/** "Welcome back, <name>" bar with notifications and the account menu. Reusable on any page. */
 export function AppHeader() {
   const profile = getProfile()
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
     <div className="app-header">
-      <p className="app-header-welcome">Welcome back, {profile.firstName}</p>
+      <p className="app-header-welcome">Welcome back{profile.firstName ? `, ${profile.firstName}` : ''}</p>
       <div className="app-header-actions">
         <button type="button" className="icon-btn" aria-label="Notifications">
           <BellIcon />
@@ -31,6 +31,7 @@ export function AppHeader() {
             <div className="account-menu" id="account-menu">
               <p className="account-name">{profile.firstName} {profile.lastName}</p>
               <p className="muted small">{profileSummary(profile)}</p>
+              <a className="account-menu-link" href="#/onboarding">Edit my profile</a>
             </div>
           )}
         </div>

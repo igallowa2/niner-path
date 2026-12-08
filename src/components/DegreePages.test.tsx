@@ -9,6 +9,7 @@ import { ADVISOR_NOTE } from './degree/DegreeParts'
 import { clearCatalogCache, PROGRAM_KEY } from '../lib/catalog/data'
 import { COMPLETED_COURSES_KEY } from '../lib/catalog/completedCourses'
 import type { CatalogCourse, ProgramDetail, ProgramSummary } from '../types'
+import { finishOnboardingForTest } from '../test/profile'
 
 const course = (code: string, title: string, prerequisites = ''): CatalogCourse => ({
   code, title, minCredits: 3, maxCredits: 3, creditsText: '3', description: '', prerequisites, corequisites: '', restrictions: '',
@@ -126,9 +127,19 @@ describe('Course Planner', () => {
 
 describe('Dashboard', () => {
   it('shows real credit progress from the catalog', async () => {
+    finishOnboardingForTest()
     localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify([{ code: 'ECON 3112', status: 'completed' }]))
     render(<Dashboard />)
-    expect(await screen.findByText('2026-2027')).toBeInTheDocument()
+    await screen.findByText(/of \d+ credits/)
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3')
+  })
+
+  it("shows the student's catalog year and graduation from onboarding, not the catalog's", async () => {
+    finishOnboardingForTest({ catalogYear: '2023-2024', graduationTerm: 'December 2026' })
+    render(<Dashboard />)
+    expect(await screen.findByText('2023-2024')).toBeInTheDocument()
+    expect(screen.getByText('December 2026')).toBeInTheDocument()
+    expect(screen.queryByText('2026-2027')).not.toBeInTheDocument()
+    expect(screen.queryByText('May 2027')).not.toBeInTheDocument()
   })
 })

@@ -19,6 +19,7 @@ import {
   type FilterId,
 } from './findJobs'
 import { getProfile, profileSummary } from './profile'
+import { finishOnboardingForTest } from '../test/profile'
 
 const ids = (list: { id: string }[]) => list.map((j) => j.id)
 const filtered = (selected: FilterId[]) => jobs.filter((o) => passesFilters(o, selected, opportunityHasFilter))
@@ -86,7 +87,9 @@ describe('helpers', () => {
   })
 
   it("builds the subtitle from the student's profile", () => {
-    expect(profileSummary(getProfile())).toBe('Economics · Software Development minor · Graduating May 2027 · Targeting Data Analyst roles')
+    finishOnboardingForTest()
+    expect(profileSummary(getProfile())).toBe('Economics · Software Development minor · Graduating December 2026 · Targeting Data Analyst roles')
+    localStorage.clear()
   })
 })
 

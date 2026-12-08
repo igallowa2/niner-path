@@ -5,7 +5,9 @@ import { JobSearch } from './components/JobSearch'
 import { JobTracker } from './components/JobTracker'
 import { CoursePlanner } from './components/CoursePlanner'
 import { MyDegree } from './components/MyDegree'
+import { Onboarding } from './components/onboarding/Onboarding'
 import { toJobKeyword } from './lib/jobs'
+import { isOnboardingComplete } from './lib/onboarding'
 
 const NAV = [
   { group: 'Overview', items: [{ hash: '#/dashboard', label: 'Dashboard' }] },
@@ -30,6 +32,8 @@ export default function App() {
   const [route, setRoute] = useState(() => window.location.hash || '#/dashboard')
   // A career picked on Explore Careers. `n` changes on every pick so Find Jobs starts a fresh search.
   const [jobSearch, setJobSearch] = useState({ what: '', auto: false, n: 0 })
+  // Onboarding is the way in: until it's finished, every page shows onboarding instead (issue #11).
+  const [onboarded, setOnboarded] = useState(isOnboardingComplete)
 
   useEffect(() => {
     function handleHashChange() {
@@ -43,6 +47,21 @@ export default function App() {
   function findJobsFor(careerTitle: string) {
     setJobSearch((s) => ({ what: toJobKeyword(careerTitle), auto: true, n: s.n + 1 }))
     window.location.hash = '#/find-jobs'
+  }
+
+  // Not onboarded yet: show the address as #/onboarding too, without adding a Back-button step.
+  useEffect(() => {
+    if (!onboarded && route !== '#/onboarding') window.history.replaceState(null, '', '#/onboarding')
+  }, [onboarded, route])
+
+  // Onboarding is full screen, without the sidebar. After it's finished, it only opens from "Edit my profile".
+  if (!onboarded || route === '#/onboarding') {
+    const toDashboard = () => { window.location.hash = '#/dashboard' }
+    const finish = () => {
+      setOnboarded(true)
+      toDashboard()
+    }
+    return <Onboarding onFinish={finish} onExit={toDashboard} />
   }
 
   let page

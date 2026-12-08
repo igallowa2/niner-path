@@ -5,6 +5,7 @@ import App from '../App'
 import { JobSearch } from './JobSearch'
 import { FILTER_PREFS_KEY } from '../lib/findJobs'
 import type { CareerSearchResponse, JobSearchResponse } from '../../shared/api'
+import { finishOnboardingForTest } from '../test/profile'
 
 // The browser code only calls OUR /api routes. Here we fake those replies,
 // so these tests never touch the real server, Adzuna, or O*NET.
@@ -47,6 +48,7 @@ let savedToTracker: unknown[]
 
 beforeEach(() => {
   localStorage.clear()
+  finishOnboardingForTest()
   window.location.hash = ''
   savedToTracker = []
   apiReply = async () => json(jobsReply)
@@ -86,9 +88,9 @@ async function search(text: string, location = '') {
 describe('Find Jobs: layout from the profile and sample data', () => {
   it('shows the header, profile subtitle, and the default view', () => {
     render(<JobSearch />)
-    expect(screen.getByText('Welcome back, Ivory')).toBeInTheDocument()
+    expect(screen.getByText('Welcome back, Sam')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Find Jobs', level: 1 })).toBeInTheDocument()
-    expect(screen.getByText('Economics · Software Development minor · Graduating May 2027 · Targeting Data Analyst roles')).toBeInTheDocument()
+    expect(screen.getByText('Economics · Software Development minor · Graduating December 2026 · Targeting Data Analyst roles')).toBeInTheDocument()
     expect(subtitle()).toHaveTextContent('5 sample openings · Paid · Best match')
     expect(companies()).toEqual(['Bank of America', 'Truist', 'Wells Fargo', 'Ally Financial', 'Duke Energy'])
     expect(screen.getByText('3 strong matches · Based on your skills')).toBeInTheDocument()
@@ -232,10 +234,10 @@ describe('Find Jobs: bookmarks and quick links', () => {
     await user.click(screen.getByRole('button', { name: /Top matches for you/ }))
     expect(companies().slice(0, 3)).toEqual(['Truist', 'Wells Fargo', 'Duke Energy'])
 
-    await user.click(screen.getByRole('button', { name: /Because you saved Goldman Sachs/ }))
+    await user.click(screen.getByRole('button', { name: /Recommended for you/ }))
     expect(companies()).toEqual(['Bank of America', 'Truist', 'Wells Fargo', 'Ally Financial'])
 
-    await user.click(screen.getByRole('button', { name: /Because you saved Goldman Sachs/ }))
+    await user.click(screen.getByRole('button', { name: /Recommended for you/ }))
     expect(subtitle()).toHaveTextContent('Best match')
   })
 })

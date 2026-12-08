@@ -9,8 +9,8 @@ interface DegreeProgressCardProps {
 export function DegreeProgressCard({
   completedCredits = 72,
   totalCredits = 120,
-  catalogYear = '2024-2025',
-  expectedGraduation = 'May 2027',
+  catalogYear = '',
+  expectedGraduation = '',
   onViewDegree = () => { window.location.hash = '#/degree' },
 }: DegreeProgressCardProps) {
   const progress = Math.min(Math.max((completedCredits / totalCredits) * 100, 0), 100)
@@ -43,11 +43,11 @@ export function DegreeProgressCard({
       <div className="degree-details">
         <div>
           <span className="muted">Catalog year</span>
-          <strong>{catalogYear}</strong>
+          <strong>{catalogYear || 'Not set'}</strong>
         </div>
         <div>
           <span className="muted">Expected graduation</span>
-          <strong>{expectedGraduation}</strong>
+          <strong>{expectedGraduation || 'Not set'}</strong>
         </div>
       </div>
 

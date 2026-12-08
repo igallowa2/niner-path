@@ -234,7 +234,7 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
       <nav className="fj-quick" aria-label="Quick views">
         <QuickLink icon={<TargetIcon />} title="Top matches for you" subtitle={`${strong} strong matches · Based on your skills`} active={view === 'top'} onClick={() => quickLink('top')} />
         <QuickLink icon={<ClockIcon />} title="Closing this week" subtitle={`${closing.length} deadlines · ${deadlineRange(closing)}`} active={view === 'closing'} onClick={() => quickLink('closing')} />
-        <QuickLink icon={<SparkIcon />} title={`Because you saved ${profile.recentlySavedCompany}`} subtitle="Explore finance & research roles" active={view === 'saved-company'} onClick={() => quickLink('saved-company')} />
+        <QuickLink icon={<SparkIcon />} title={profile.recentlySavedCompany ? `Because you saved ${profile.recentlySavedCompany}` : 'Recommended for you'} subtitle="Explore finance & research roles" active={view === 'saved-company'} onClick={() => quickLink('saved-company')} />
       </nav>
 
       <div className="fj-layout">

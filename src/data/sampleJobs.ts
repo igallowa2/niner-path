@@ -58,7 +58,7 @@ export const SAMPLE_AS_OF = '2026-10-06'
 
 const learn = (skill: string) => `https://www.coursera.org/search?query=${encodeURIComponent(skill)}`
 
-/** The skills a Data Analyst role usually asks for, with what Ivory already has. */
+/** The skills a Data Analyst role usually asks for, with what the student already has. */
 function analystSkills(missing: string[]): Skill[] {
   const all = ['Excel', 'Python', 'Statistics', 'Economic research', 'Data cleaning', 'Communication', 'SQL', 'Tableau', 'Financial modeling']
   return all.map((name) => ({ name, have: !missing.includes(name), learnUrl: learn(name) }))

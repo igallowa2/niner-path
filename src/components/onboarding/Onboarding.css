@@ -1,0 +1,135 @@
+/* Onboarding flow, matched to the Figma Make file "Onboarding User Flow". Colors and fonts come from src/styles/theme.css. */
+
+.onboarding-shell { min-height: 100vh; color: var(--np-heading); background: var(--np-page-bg); font-family: var(--np-font-sans); }
+.onboarding-shell button, .onboarding-shell input { color: inherit; font: inherit; }
+.onboarding-shell button { cursor: pointer; }
+.onboarding-shell button:focus-visible, .onboarding-shell input:focus-visible, .onboarding-shell select:focus-visible, .onboarding-heading h1:focus-visible { outline: 2px solid var(--np-green); outline-offset: 2px; }
+.onboarding-heading h1:focus:not(:focus-visible) { outline: none; }
+
+/* Header */
+.onboarding-top { height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 42px; border-bottom: 1px solid var(--np-border); }
+.onboarding-brand { display: flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 500; }
+.onboarding-brand img { width: 34px; height: 34px; }
+.onboarding-brand strong { font-weight: 500; }
+.onboarding-top > button, .onboarding-help button { padding: 0; border: 0; color: var(--np-text-secondary); background: transparent; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Two columns: steps on the left, card on the right */
+.onboarding-layout { min-height: calc(100vh - 76px); display: grid; grid-template-columns: 330px minmax(0, 1fr); }
+
+/* Left panel */
+.onboarding-progress { display: flex; flex-direction: column; padding: 56px 42px 36px; border-right: 1px solid var(--np-border); background: var(--np-sage); }
+.onboarding-progress > p { margin: 0; color: var(--np-text-muted); font-size: 10px; font-weight: 700; letter-spacing: .13em; }
+.onboarding-progress > h2 { max-width: 220px; margin: 12px 0 0; font-family: var(--np-font-serif); font-size: 29px; font-weight: 400; line-height: 1.18; }
+.onboarding-step-list { display: flex; flex-direction: column; gap: 3px; margin: 40px 0 0; padding: 0; list-style: none; }
+.onboarding-step-list button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 0; border: 0; color: var(--np-text-disabled); background: transparent; text-align: left; }
+.onboarding-step-list button:disabled { cursor: default; }
+.onboarding-step-list button > span { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 1px solid var(--np-border-step); border-radius: 50%; font-size: 10px; }
+.onboarding-step-list button > div { display: flex; flex-direction: column; gap: 2px; }
+.onboarding-step-list strong { font-size: 12px; font-weight: 600; }
+.onboarding-step-list small { font-size: 9px; }
+.onboarding-step-list button.active { color: var(--np-green); }
+.onboarding-step-list button.active strong { font-weight: 700; }
+.onboarding-step-list button.active > span { border-color: var(--np-green); color: var(--np-on-green); background: var(--np-green); box-shadow: var(--np-step-ring); }
+.onboarding-step-list button.complete { color: var(--np-text-complete); }
+.onboarding-step-list button.complete > span { border-color: var(--np-green-muted); color: var(--np-on-green); background: var(--np-green-muted); }
+.onboarding-assurance { margin-top: auto; padding: 15px; border: 1px solid var(--np-border); border-radius: 9px; background: rgba(255, 255, 255, .52); }
+.onboarding-assurance strong { font-size: 10px; }
+.onboarding-assurance p { margin: 5px 0 0; color: var(--np-text-muted); font-size: 9px; line-height: 1.5; }
+
+/* Card */
+.onboarding-main { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 42px; }
+.onboarding-card { width: min(100%, 680px); padding: 38px 44px 30px; border: 1px solid var(--np-border); border-radius: 16px; background: var(--np-card); box-shadow: var(--np-shadow-card); }
+.onboarding-counter { display: flex; align-items: center; gap: 14px; }
+.onboarding-counter > span { color: var(--np-text-muted); font-size: 9px; font-weight: 700; letter-spacing: .1em; white-space: nowrap; }
+.onboarding-counter > div { height: 3px; flex: 1; overflow: hidden; border-radius: 99px; background: var(--np-track); }
+.onboarding-counter i { display: block; height: 100%; border-radius: inherit; background: var(--np-gold); transition: width .25s ease; }
+.onboarding-heading { margin: 29px 0 27px; }
+.onboarding-heading > span { color: var(--np-gold-text); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.onboarding-heading h1 { margin: 8px 0 0; font-family: var(--np-font-serif); font-size: 35px; font-weight: 400; line-height: 1.15; }
+.onboarding-heading p { max-width: 540px; margin: 10px 0 0; color: var(--np-text-muted); font-size: 12px; line-height: 1.55; }
+
+/* Fields */
+.onboarding-form { display: grid; gap: 17px; }
+.onboarding-form.two-col { grid-template-columns: 1fr 1fr; }
+.onboarding-form .wide { grid-column: 1 / -1; }
+.onboarding-field { display: flex; flex-direction: column; gap: 7px; }
+.onboarding-field > span, .onboarding-field-title, .onboarding-label { color: var(--np-text-label); font-size: 10px; font-weight: 700; }
+.onboarding-field input { width: 100%; height: 43px; padding: 0 12px; border: 1px solid var(--np-border-input); border-radius: 7px; background: var(--np-card); font-size: 12px; outline: 0; }
+.onboarding-field input:focus { border-color: var(--np-green); box-shadow: var(--np-focus-ring); }
+.onboarding-field select { width: 100%; height: 43px; padding: 0 10px; border: 1px solid var(--np-border-input); border-radius: 7px; background: var(--np-card); color: inherit; font: inherit; font-size: 12px; }
+.onboarding-field select:focus { border-color: var(--np-green); box-shadow: var(--np-focus-ring); outline: 0; }
+.onboarding-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.onboarding-fieldset > legend { margin-bottom: 7px; padding: 0; color: var(--np-text-label); font-size: 10px; font-weight: 700; }
+.onboarding-select-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.onboarding-field input[readonly] { color: var(--np-text-muted); background: var(--np-surface-readonly); }
+.onboarding-field small { color: var(--np-text-faint); font-size: 9px; }
+.onboarding-section { display: flex; flex-direction: column; gap: 20px; }
+
+/* Skills */
+.onboarding-add { display: flex; }
+.onboarding-add input { border-radius: 7px 0 0 7px; }
+.onboarding-add button { width: 70px; border: 0; border-radius: 0 7px 7px 0; color: var(--np-on-green); background: var(--np-green); font-size: 11px; font-weight: 600; }
+.onboarding-add button:hover { background: var(--np-green-hover); }
+.onboarding-skill-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.onboarding-skill-list > li { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 6px; color: var(--np-green); background: var(--np-green-pale); font-size: 10px; font-weight: 600; }
+.onboarding-skill-list button { padding: 0; border: 0; background: transparent; font-size: 14px; line-height: 1; }
+.onboarding-suggestion { padding: 14px; border-radius: 9px; background: var(--np-surface-subtle); }
+.onboarding-suggestion > strong { display: block; margin-bottom: 10px; font-size: 10px; }
+
+/* Chips */
+.onboarding-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.onboarding-chips button { padding: 8px 10px; border: 1px solid var(--np-border-chip); border-radius: 7px; color: var(--np-text-secondary); background: var(--np-card); font-size: 10px; }
+.onboarding-chips button.selected { border-color: var(--np-green-soft-border); color: var(--np-green); background: var(--np-green-pale); font-weight: 600; }
+.onboarding-chips button span { margin-right: 5px; }
+
+/* Experience */
+.onboarding-upload { position: relative; display: flex; align-items: center; gap: 13px; padding: 16px; border: 1px dashed var(--np-border-dashed); border-radius: 9px; background: var(--np-surface-upload); cursor: pointer; }
+.onboarding-upload:focus-within { outline: 2px solid var(--np-green); outline-offset: 2px; }
+.onboarding-upload > span { width: 40px; height: 45px; flex: none; display: grid; place-items: center; border-radius: 6px; color: var(--np-green); background: var(--np-green-pale); font-size: 9px; font-weight: 700; }
+.onboarding-upload > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.onboarding-upload strong { font-size: 11px; }
+.onboarding-upload small { color: var(--np-text-faint); font-size: 9px; }
+.onboarding-upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.onboarding-upload b { color: var(--np-green); font-size: 10px; }
+.onboarding-skip-link { width: fit-content; padding: 0; border: 0; color: var(--np-text-secondary); background: transparent; font-size: 10px; text-decoration: underline; }
+
+/* Interests */
+.onboarding-summary { display: flex; gap: 13px; padding: 18px; border-radius: 10px; background: var(--np-green-pale); }
+.onboarding-summary > span { width: 36px; height: 36px; flex: 0 0 36px; display: grid; place-items: center; border-radius: 9px; color: var(--np-on-green); background: var(--np-green); font-size: 9px; font-weight: 700; }
+.onboarding-summary strong { font-family: var(--np-font-serif); font-size: 17px; font-weight: 400; }
+.onboarding-summary p { margin: 5px 0 0; color: var(--np-text-secondary); font-size: 10px; line-height: 1.5; }
+.onboarding-consent { display: flex; align-items: flex-start; gap: 9px; color: var(--np-text-secondary); font-size: 10px; line-height: 1.5; }
+.onboarding-consent input { margin: 1px 0 0; accent-color: var(--np-green); }
+
+/* Error, buttons, help */
+.onboarding-error { margin: 17px 0 0; padding: 10px 12px; border-radius: 7px; color: var(--np-error-text); background: var(--np-error-bg); font-size: 10px; }
+.onboarding-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--np-divider); }
+.onboarding-actions button { min-height: 40px; border-radius: 7px; font-size: 11px; font-weight: 600; }
+.onboarding-actions .back { padding: 0 5px; border: 0; color: var(--np-text-secondary); background: transparent; }
+.onboarding-actions .continue { min-width: 138px; padding: 0 15px; border: 1px solid var(--np-green); color: var(--np-on-green); background: var(--np-green); }
+.onboarding-actions .continue:hover { background: var(--np-green-hover); }
+.onboarding-actions .continue span { margin-left: 12px; }
+.onboarding-help { margin: 18px 0 0; color: var(--np-text-faint); font-size: 10px; }
+.onboarding-help button { font-size: 10px; }
+
+/* Smaller screens */
+@media (max-width: 900px) {
+  .onboarding-layout { grid-template-columns: 240px 1fr; }
+  .onboarding-progress { padding: 40px 24px 28px; }
+  .onboarding-main { padding: 28px; }
+  .onboarding-card { padding: 32px; }
+}
+
+/* Phones: stack the steps above the card (not in the Figma file) */
+@media (max-width: 700px) {
+  .onboarding-top { padding: 0 20px; }
+  .onboarding-layout { grid-template-columns: 1fr; }
+  .onboarding-progress { padding: 24px 20px; border-right: 0; border-bottom: 1px solid var(--np-border); }
+  .onboarding-step-list { flex-direction: row; flex-wrap: wrap; gap: 4px 16px; margin-top: 20px; }
+  .onboarding-step-list button { width: auto; }
+  .onboarding-assurance { display: none; }
+  .onboarding-main { padding: 20px 16px; }
+  .onboarding-card { padding: 24px 20px; }
+  .onboarding-form.two-col { grid-template-columns: 1fr; }
+  .onboarding-heading h1 { font-size: 28px; }
+}

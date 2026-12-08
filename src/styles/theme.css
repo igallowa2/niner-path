@@ -1,0 +1,55 @@
+/*
+ * Niner Path design tokens, from the Figma Make file "Onboarding User Flow".
+ * Use these variables instead of writing colors or fonts directly in component styles.
+ * (The older pages still use the variables at the top of src/index.css.)
+ */
+:root {
+  /* Brand */
+  --np-green: #214e3d; /* primary dark green: buttons, active step, logo */
+  --np-green-hover: #173d30;
+  --np-green-pale: #eaf0e3; /* selected chips, skill tags, summary card */
+  --np-green-muted: #82988b; /* finished step circle */
+  --np-green-soft-border: #86a093; /* selected chip border */
+  --np-gold: #d6a929; /* progress bar */
+  --np-gold-text: #9a7620; /* small uppercase section labels */
+
+  /* Surfaces */
+  --np-page-bg: #f7f5ef;
+  --np-sage: #eef1e7; /* left panel */
+  --np-card: #ffffff;
+  --np-surface-subtle: #f7f7f3; /* suggestion box */
+  --np-surface-upload: #fafaf7;
+  --np-surface-readonly: #f5f6f2;
+  --np-track: #e7e9e3; /* empty part of the progress bar */
+
+  /* Text */
+  --np-heading: #263c33;
+  --np-text-label: #3f5149;
+  --np-text-secondary: #5f7067;
+  --np-text-muted: #6d7b72;
+  --np-text-faint: #7c857f;
+  --np-text-disabled: #879088; /* future steps */
+  --np-text-complete: #51685e; /* finished step label */
+  --np-on-green: #ffffff;
+
+  /* Lines */
+  --np-border: #d8ddd3;
+  --np-border-input: #ccd2ca;
+  --np-border-chip: #d4d9d2;
+  --np-border-step: #c7cec5;
+  --np-border-dashed: #aeb9b0;
+  --np-divider: #e2e5df;
+
+  /* Feedback */
+  --np-error-text: #884f48;
+  --np-error-bg: #f6ece8;
+
+  /* Effects */
+  --np-shadow-card: 0 16px 50px rgba(23, 61, 48, 0.07);
+  --np-focus-ring: 0 0 0 3px rgba(33, 78, 61, 0.09);
+  --np-step-ring: 0 0 0 4px rgba(33, 78, 61, 0.1);
+
+  /* Type */
+  --np-font-serif: Georgia, 'Times New Roman', serif; /* large headings */
+  --np-font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; /* everything else */
+}
