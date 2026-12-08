@@ -1,5 +1,5 @@
-import { GRADE_OPTIONS, useCompletedCourses } from '../lib/catalog/completedCourses'
-import { useDegreeProgram } from '../lib/catalog/data'
+import { GRADE_OPTIONS } from '../lib/catalog/completedCourses'
+import { useCompletedCourses, useDegreeProgram } from '../store/hooks'
 import { requirementDetail } from '../lib/catalog/display'
 import { getDegreeProgress } from '../lib/catalog/progress'
 import type { LetterGrade } from '../lib/catalog/types'

@@ -20,6 +20,8 @@ model JobApplication {
   jobType    String         @default("Internship") // one of JOB_TYPES
   industry   String         @default("")
   deadline   String         @default("") // YYYY-MM-DD, or "" when there is no deadline
+  interviewAt  String       @default("") // YYYY-MM-DDTHH:mm (Eastern time), or "" when none is scheduled
+  offerReplyBy String       @default("") // YYYY-MM-DD the student must answer an offer by, or ""
   status     String         @default("Saved") // one of STATUSES
   postingUrl String         @default("")
   createdAt  DateTime       @default(now())

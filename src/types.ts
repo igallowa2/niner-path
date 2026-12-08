@@ -16,7 +16,11 @@ export interface Application {
   location: string
   jobType: JobType
   industry: string
-  deadline: string // YYYY-MM-DD or ''
+  deadline: string // YYYY-MM-DD or '' ("Apply by")
+  /** When the interview is: YYYY-MM-DDTHH:mm, Eastern time. Optional so older data still works. */
+  interviewAt?: string
+  /** The date an offer needs an answer by: YYYY-MM-DD. */
+  offerReplyBy?: string
   status: Status
   postingUrl: string
   timeline: TimelineEntry[]

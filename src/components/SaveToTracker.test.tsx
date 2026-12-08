@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { JobSearch } from './JobSearch'
 import { JobTracker } from './JobTracker'
 import type { Application } from '../types'
+import { renderWithStore } from '../test/renderWithStore'
 
 /**
  * A pretend API server that keeps applications in memory, shared by Find Jobs and the
@@ -41,7 +42,7 @@ const saveButtons = () => screen.getAllByRole('button', { name: 'Save job to tra
 describe('Find Jobs save icon → Job Tracker', () => {
   it('adds the job to the Job Tracker with status "Saved"', async () => {
     const server = fakeServer()
-    const { unmount } = render(<JobSearch />)
+    const { unmount } = renderWithStore(<JobSearch />)
     const user = userEvent.setup()
 
     // The first card is Bank of America, Data Analyst Program.
@@ -63,7 +64,7 @@ describe('Find Jobs save icon → Job Tracker', () => {
       postingUrl: 'https://careers.bankofamerica.com/',
     })
 
-    render(<JobTracker />)
+    renderWithStore(<JobTracker />)
     const card = await screen.findByRole('article', { name: 'Bank of America, Data Analyst Program' })
     expect(within(card).getByTestId('status-badge')).toHaveTextContent('Saved')
     expect(screen.getByTestId('app-count')).toHaveTextContent('1')
@@ -71,7 +72,7 @@ describe('Find Jobs save icon → Job Tracker', () => {
 
   it('does not create a duplicate when clicked twice', async () => {
     const server = fakeServer()
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const user = userEvent.setup()
 
     await user.dblClick(saveButtons()[1]) // a fast double-click on Truist
@@ -98,7 +99,7 @@ describe('Find Jobs save icon → Job Tracker', () => {
         timeline: [{ status: 'Applied', date: '2026-10-01' }],
       },
     ])
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const saved = await screen.findByRole('button', { name: 'Saved' })
     expect(saved).toHaveAccessibleDescription('Data & Insights Summer Analyst')
     expect(saveButtons()).toHaveLength(4)
@@ -106,7 +107,7 @@ describe('Find Jobs save icon → Job Tracker', () => {
 
   it('shows an error and stays unsaved when the server is down', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })))
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     await userEvent.setup().click(saveButtons()[0])
     expect(await screen.findByText(/Couldn't save "Data Analyst Program" to your tracker/)).toBeInTheDocument()
     expect(saveButtons()).toHaveLength(5)

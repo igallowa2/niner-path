@@ -1,7 +1,8 @@
-// Fills the local development database with the three sample applications and the course catalog.
+// Fills the local development database with the sample applications and the course catalog.
 // Run with: npm run db:seed  (this clears existing applications and catalog data in YOUR local database only)
 import { PrismaClient } from '@prisma/client'
-import { sampleApplications } from '../src/lib/sampleData'
+import { todayIso } from '../src/lib/date'
+import { sampleApplications } from '../src/store/mockData'
 import { seedCatalog } from './seedCatalog'
 
 const prisma = new PrismaClient()
@@ -9,7 +10,9 @@ const prisma = new PrismaClient()
 async function main() {
   await prisma.jobApplication.deleteMany()
 
-  for (const app of sampleApplications) {
+  // Dates are counted from today, so the dashboard always has deadlines coming up.
+  const apps = sampleApplications(todayIso())
+  for (const app of apps) {
     await prisma.jobApplication.create({
       data: {
         company: app.company,
@@ -18,6 +21,8 @@ async function main() {
         jobType: app.jobType,
         industry: app.industry,
         deadline: app.deadline,
+        interviewAt: app.interviewAt ?? '',
+        offerReplyBy: app.offerReplyBy ?? '',
         status: app.status,
         postingUrl: app.postingUrl,
         timeline: { create: app.timeline.map((t) => ({ status: t.status, date: t.date })) },
@@ -25,7 +30,7 @@ async function main() {
     })
   }
 
-  console.log(`Seeded ${sampleApplications.length} sample applications.`)
+  console.log(`Seeded ${apps.length} sample applications.`)
 
   await seedCatalog(prisma)
 }

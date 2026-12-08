@@ -30,5 +30,13 @@ export function validateApplication(input: ApplicationInput): FormErrors {
     errors.deadline = 'Enter a valid date.'
   }
 
+  if (input.interviewAt && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.interviewAt)) {
+    errors.interviewAt = 'Enter a valid date and time.'
+  }
+
+  if (input.offerReplyBy && Number.isNaN(Date.parse(input.offerReplyBy))) {
+    errors.offerReplyBy = 'Enter a valid date.'
+  }
+
   return errors
 }

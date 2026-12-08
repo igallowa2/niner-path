@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
 import type { Application, ApplicationInput, Status } from '../types'
-import { appendApplication, deleteApplication, loadApplications, updateApplicationStatus } from '../lib/storage'
+import { useStore } from '../store/hooks'
 import { AddApplicationForm } from './AddApplicationForm'
 import { ApplicationCard } from './ApplicationCard'
 import { FollowUpReminder } from './FollowUpReminder'
@@ -11,28 +11,33 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong. Please try again.'
 }
 
-export function JobTracker() {
-  const [apps, setApps] = useState<Application[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const [reloadKey, setReloadKey] = useState(0) // bump to load again ("Try again")
-  const [showForm, setShowForm] = useState(false)
+interface Props {
+  /** Open with this application highlighted (from a dashboard card). */
+  focusId?: string
+  /** Open with the add form showing (from "+ Add application" on the dashboard). */
+  startAdding?: boolean
+}
+
+/** The list of applications. The data lives in the shared store, so the dashboard updates too. */
+export function JobTracker({ focusId = '', startAdding = false }: Props) {
+  const { state, addApplication: saveApplication, changeApplicationStatus, removeApplication: deleteApp, reloadApplications } = useStore()
+  const { items: apps, status, error: loadError } = state.applications
+  const loading = status === 'loading'
+  const [showForm, setShowForm] = useState(startAdding)
   const [notice, setNotice] = useState<Notice>(null)
 
-  // Load the list from the database when the page opens (and on "Try again").
+  // Scroll to the application opened from the dashboard once it's on the page.
+  const focusedReady = !!focusId && apps.some((a) => a.id === focusId)
   useEffect(() => {
-    let ignore = false // skip updates if the page closed before the reply arrived
-    loadApplications()
-      .then((list) => { if (!ignore) setApps(list) })
-      .catch((err) => { if (!ignore) setLoadError(errorText(err)) })
-      .finally(() => { if (!ignore) setLoading(false) })
-    return () => { ignore = true }
-  }, [reloadKey])
+    if (!focusedReady) return
+    const card = document.getElementById(`app-${focusId}`)
+    card?.scrollIntoView?.({ block: 'center' })
+    card?.focus()
+  }, [focusId, focusedReady])
 
   // If saving fails, this throws and the form stays open to show the error.
   async function addApplication(input: ApplicationInput) {
-    const app = await appendApplication(input)
-    setApps((list) => [app, ...list])
+    const app = await saveApplication(input)
     setShowForm(false)
     setNotice({ kind: 'success', text: `Added ${app.role} at ${app.company}.` })
   }
@@ -40,8 +45,7 @@ export function JobTracker() {
   async function changeStatus(id: string, status: Status) {
     setNotice(null)
     try {
-      const updated = await updateApplicationStatus(id, status)
-      setApps((list) => list.map((a) => (a.id === id ? updated : a)))
+      await changeApplicationStatus(id, status)
     } catch (err) {
       setNotice({ kind: 'error', text: `Couldn't update the status. ${errorText(err)}` })
     }
@@ -51,8 +55,7 @@ export function JobTracker() {
     if (!window.confirm(`Delete ${app.role} at ${app.company}? This can't be undone.`)) return
     setNotice(null)
     try {
-      await deleteApplication(app.id)
-      setApps((list) => list.filter((a) => a.id !== app.id))
+      await deleteApp(app.id)
       setNotice({ kind: 'success', text: `Deleted ${app.role} at ${app.company}.` })
     } catch (err) {
       setNotice({ kind: 'error', text: `Couldn't delete the application. ${errorText(err)}` })
@@ -60,9 +63,7 @@ export function JobTracker() {
   }
 
   function retryLoad() {
-    setLoading(true)
-    setLoadError('')
-    setReloadKey((k) => k + 1)
+    reloadApplications()
   }
 
   function openForm() {
@@ -105,7 +106,7 @@ export function JobTracker() {
           {apps.map((a) => (
             <Fragment key={a.id}>
               <FollowUpReminder app={a} />
-              <ApplicationCard app={a} onStatusChange={changeStatus} onDelete={removeApplication} />
+              <ApplicationCard app={a} onStatusChange={changeStatus} onDelete={removeApplication} focused={a.id === focusId} />
             </Fragment>
           ))}
         </div>

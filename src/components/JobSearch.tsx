@@ -27,9 +27,8 @@ import {
 } from '../lib/findJobs'
 import { isAlreadyTracked, jobToApplication, opportunityToApplication } from '../lib/jobs'
 import { getProfile, profileSummary } from '../lib/profile'
-import { appendApplication, loadApplications } from '../lib/storage'
-import type { Application, ApplicationInput } from '../types'
-import { AppHeader } from './AppHeader'
+import { useStore } from '../store/hooks'
+import type { ApplicationInput } from '../types'
 import { FiltersPanel } from './find-jobs/FiltersPanel'
 import { LiveJobCard, OpportunityCard } from './find-jobs/JobCards'
 import { LiveJobDetail, OpportunityDetail } from './find-jobs/JobDetail'
@@ -63,8 +62,11 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
 
   const [live, setLive] = useState<LiveState>({ kind: 'idle' })
   const latestRequest = useRef(0) // ignore replies from older live searches
-  // Applications already in the Job Tracker, so saved jobs show a filled icon and aren't added twice.
-  const [tracked, setTracked] = useState<Application[]>([])
+  // Applications already in the Job Tracker (from the shared store), so saved jobs show a filled icon and aren't added twice.
+  const { state: store, addApplication } = useStore()
+  const tracked = store.applications.items
+  // Newest saved job first (the API sends newest first).
+  const recentlySaved = tracked.find((a) => a.status === 'Saved')?.company ?? ''
   const [savingIds, setSavingIds] = useState<Set<string>>(() => new Set())
   const pendingSaves = useRef(new Set<string>()) // blocks a fast double-click before state updates
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
@@ -72,15 +74,6 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
 
   // Remember filter choices between visits.
   useEffect(() => writeStored(FILTER_PREFS_KEY, prefs), [prefs])
-
-  // Which jobs are already in the Job Tracker.
-  useEffect(() => {
-    let ignore = false
-    loadApplications()
-      .then((list) => { if (!ignore) setTracked(list) })
-      .catch(() => {}) // The Job Tracker page shows connection errors; saving still works here.
-    return () => { ignore = true }
-  }, [])
 
   // Hide the "Saved to Job Tracker" message after a few seconds.
   useEffect(() => {
@@ -150,8 +143,7 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
     pendingSaves.current.add(jobId)
     setSavingIds((s) => new Set(s).add(jobId))
     try {
-      const created = await appendApplication(input)
-      setTracked((t) => [created, ...t])
+      await addApplication(input) // also updates the dashboard and the Job Tracker
       setNotice({ kind: 'success', text: 'Saved to Job Tracker' })
     } catch (err) {
       setNotice({ kind: 'error', text: `Couldn't save "${input.role}" to your tracker. ${err instanceof Error ? err.message : ''}`.trim() })
@@ -188,8 +180,6 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
 
   return (
     <section className="fj-page" aria-labelledby="find-jobs-title">
-      <AppHeader />
-
       <header className="fj-heading">
         <h1 id="find-jobs-title">Find Jobs</h1>
         <p className="muted">{profileSummary(profile)}</p>
@@ -234,7 +224,7 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
       <nav className="fj-quick" aria-label="Quick views">
         <QuickLink icon={<TargetIcon />} title="Top matches for you" subtitle={`${strong} strong matches · Based on your skills`} active={view === 'top'} onClick={() => quickLink('top')} />
         <QuickLink icon={<ClockIcon />} title="Closing this week" subtitle={`${closing.length} deadlines · ${deadlineRange(closing)}`} active={view === 'closing'} onClick={() => quickLink('closing')} />
-        <QuickLink icon={<SparkIcon />} title={profile.recentlySavedCompany ? `Because you saved ${profile.recentlySavedCompany}` : 'Recommended for you'} subtitle="Explore finance & research roles" active={view === 'saved-company'} onClick={() => quickLink('saved-company')} />
+        <QuickLink icon={<SparkIcon />} title={recentlySaved ? `Because you saved ${recentlySaved}` : 'Recommended for you'} subtitle="Explore finance & research roles" active={view === 'saved-company'} onClick={() => quickLink('saved-company')} />
       </nav>
 
       <div className="fj-layout">

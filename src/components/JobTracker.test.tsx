@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { JobTracker } from './JobTracker'
 import type { Application } from '../types'
+import { renderWithStore } from '../test/renderWithStore'
 
 /**
  * A pretend API server that keeps applications in memory, so these tests don't need
@@ -50,7 +51,7 @@ afterEach(() => {
 
 /** Renders the tracker and waits until the (empty) list has loaded from the fake API. */
 async function renderTracker() {
-  const result = render(<JobTracker />)
+  const result = renderWithStore(<JobTracker />)
   await screen.findByText('No applications yet')
   return result
 }
@@ -71,7 +72,7 @@ async function addApp(user: ReturnType<typeof userEvent.setup>, company: string,
 describe('Job Tracker: loading', () => {
   it('shows a loading message, then the empty message', async () => {
     fakeApi()
-    render(<JobTracker />)
+    renderWithStore(<JobTracker />)
     expect(screen.getByText('Loading your applications…')).toBeInTheDocument()
     expect(await screen.findByText('No applications yet')).toBeInTheDocument()
   })
@@ -79,7 +80,7 @@ describe('Job Tracker: loading', () => {
   it('shows a clear error when the server is down, and loads after "Try again"', async () => {
     let serverUp = false
     fakeApi(() => (serverUp ? undefined : new Response('', { status: 500 })))
-    render(<JobTracker />)
+    renderWithStore(<JobTracker />)
 
     expect(await screen.findByText("Couldn't load your applications")).toBeInTheDocument()
     expect(screen.getByText(/Make sure the API is running/)).toBeInTheDocument()
@@ -106,7 +107,8 @@ describe('Job Tracker: add an application', () => {
     expect(screen.getByText('Company is required.')).toBeInTheDocument()
     expect(screen.getByText('Role title is required.')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(1) // only the first GET, no POST
+    // Only the first GET, no POST. (Other calls are the store loading the course catalog.)
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/applications'))).toHaveLength(1)
   })
 
   it('shows an error for an invalid posting link', async () => {
@@ -170,7 +172,7 @@ describe('Job Tracker: status, delete, and saving', () => {
       postingUrl: '',
       timeline: [{ status: 'Applied', date: '2020-01-01' }],
     }])
-    render(<JobTracker />)
+    renderWithStore(<JobTracker />)
 
     expect(await screen.findByRole('complementary', { name: 'Follow-up reminder' }))
       .toHaveTextContent(/Applied \d+ days ago\. Send a follow-up\?/)
@@ -234,7 +236,7 @@ describe('Job Tracker: status, delete, and saving', () => {
     await addApp(user, 'Ally Financial', 'Credit Analyst')
     unmount()
 
-    render(<JobTracker />) // simulates a refresh: the list must come back from the server
+    renderWithStore(<JobTracker />) // simulates a refresh: the list must come back from the server
     expect(await screen.findByRole('article', { name: 'Ally Financial, Credit Analyst' })).toBeInTheDocument()
   })
 })

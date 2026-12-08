@@ -17,8 +17,6 @@ export interface StudentProfile {
   catalogYear: string
   /** e.g. "Data Analyst" (shown as "Targeting Data Analyst roles") */
   targetRole: string
-  /** A company the student saved recently, used by the "Because you saved…" quick link. */
-  recentlySavedCompany: string
 }
 
 /** Used only before onboarding is finished. No made-up student details. */
@@ -30,7 +28,6 @@ const EMPTY_PROFILE: StudentProfile = {
   graduation: '',
   catalogYear: '',
   targetRole: '',
-  recentlySavedCompany: '',
 }
 
 export function getProfile(): StudentProfile {
@@ -44,8 +41,6 @@ export function getProfile(): StudentProfile {
     graduation: answers.graduationTerm,
     catalogYear: answers.catalogYear,
     targetRole: answers.targetRoles[0] ?? '',
-    // Not asked in onboarding; it will come from the Job Tracker later.
-    recentlySavedCompany: '',
   }
 }
 

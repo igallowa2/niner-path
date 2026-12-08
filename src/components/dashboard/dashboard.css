@@ -1,0 +1,138 @@
+/* Dashboard and the pages that share its look (Events, Skill Builder, Get Involved, placeholders).
+   Colors come from src/styles/theme.css. */
+.dashboard-page, .np-page { display: flex; flex-direction: column; gap: 20px; color: var(--np-heading); font-family: var(--np-font-sans); }
+
+/* ---- Intro ---- */
+.intro { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.intro h1 { font-family: var(--np-font-serif); font-size: 30px; font-weight: 400; line-height: 1.2; color: var(--np-heading); }
+.intro p { margin-top: 7px; color: var(--np-muted); font-size: 13px; }
+.snapshot { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; color: var(--np-muted); font-size: 12px; white-space: nowrap; }
+.sample-pill { padding: 4px 8px; border-radius: 6px; color: var(--np-gold-text); background: #f8f0d9; font-size: 11px; font-weight: 600; }
+
+/* ---- Cards ---- */
+.dash-card { min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 22px; border: 1px solid var(--np-border); border-radius: 12px; background: var(--np-card); }
+.card-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.card-title h2 { font-family: var(--np-font-serif); font-size: 20px; font-weight: 400; color: var(--np-heading); }
+.card-title p { margin-top: 4px; color: var(--np-muted); font-size: 12px; }
+.card-subheading { margin-bottom: 4px; color: var(--np-muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.card-note { color: var(--np-muted); font-size: 12px; line-height: 1.45; }
+.card-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border: 1px dashed var(--np-border-dashed); border-radius: 8px; background: var(--np-surface-subtle); }
+.card-empty p { color: var(--np-text-secondary); font-size: 13px; line-height: 1.45; }
+.text-link { color: var(--np-green); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.text-link:hover { text-decoration: underline; }
+.row-list, .setup-list, .recommended-classes { margin: 0; padding: 0; list-style: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Buttons (as links or buttons) */
+.np-button { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; border: 1px solid transparent; border-radius: 8px; font: 600 12px var(--np-font-sans); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.np-button.primary { color: var(--np-on-green); background: var(--np-green); }
+.np-button.primary:hover { background: var(--np-green-hover); }
+.np-button.secondary { border-color: var(--np-border); color: var(--np-green); background: var(--np-card); }
+.np-button.secondary:hover { background: var(--np-green-pale); }
+.np-button.full { width: 100%; }
+.np-button:focus-visible, .dash-card a:focus-visible, .event-rsvp:focus-visible { outline: 2px solid var(--np-green); outline-offset: 2px; }
+
+.np-progress { height: 6px; overflow: hidden; border-radius: 99px; background: var(--np-border); }
+.np-progress span { display: block; height: 100%; border-radius: inherit; background: var(--np-green); transition: width .3s ease; }
+
+/* ---- Top row ---- */
+.dashboard-hero-grid { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); gap: 20px; }
+.setup-task { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--np-border); color: var(--np-heading); text-decoration: none; }
+.setup-task:hover strong { text-decoration: underline; }
+.setup-check { width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center; border: 1px solid var(--np-check-border); border-radius: 5px; color: var(--np-on-green); font-size: 12px; }
+.setup-check.done { border-color: var(--np-green); background: var(--np-green); }
+.setup-task div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.setup-task strong { font-size: 13px; }
+.setup-task small { color: var(--np-muted); font-size: 12px; }
+.setup-task b { color: var(--np-green); font-size: 20px; font-weight: 400; }
+
+.degree-number { display: flex; align-items: baseline; gap: 8px; }
+.degree-number strong { color: var(--np-green); font-family: var(--np-font-serif); font-size: 36px; font-weight: 400; }
+.degree-number span { flex: 1; color: var(--np-muted); font-size: 12px; }
+.degree-number b { color: var(--np-green); font-size: 16px; }
+.graduation-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 8px; background: var(--np-surface-readonly); font-size: 12px; }
+.graduation-row span { color: var(--np-muted); }
+.recommended-class { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--np-border); }
+.recommended-class > span { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--np-green); background: var(--np-green-pale); font-size: 12px; font-weight: 600; }
+.recommended-class div { display: flex; flex-direction: column; gap: 3px; }
+.recommended-class strong { font-size: 13px; }
+.recommended-class small, .recommended-class > b { color: var(--np-muted); font-size: 12px; font-weight: 400; }
+
+/* ---- Job tracker board ---- */
+.dashboard-board { display: grid; grid-template-columns: repeat(4, minmax(170px, 1fr)); gap: 10px; overflow-x: auto; }
+.board-column { min-height: 155px; padding: 12px; border-radius: 8px; background: var(--np-surface-readonly); }
+.board-column header { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 12px; }
+.board-column header i { width: 7px; height: 7px; border-radius: 50%; background: var(--np-green); }
+.board-column header strong { flex: 1; }
+.board-column header span { color: var(--np-muted); }
+.tone-saved header i { background: var(--np-tone-saved-text); }
+.tone-applied header i { background: var(--np-tone-applied-text); }
+.tone-interviewing header i { background: var(--np-tone-interview-text); }
+.tone-offer header i { background: var(--np-green); }
+.board-card { display: block; margin-top: 7px; padding: 10px; border: 1px solid var(--np-border); border-radius: 7px; background: var(--np-card); color: var(--np-heading); text-decoration: none; }
+.board-card:hover { border-color: var(--np-green-soft-border); }
+.board-card.attention { border-left: 3px solid var(--np-gold); }
+.board-card strong { font-size: 12px; }
+.board-card p { margin: 4px 0; font-size: 12px; line-height: 1.35; }
+.board-card small { color: var(--np-muted); font-size: 11px; }
+
+/* ---- Deadlines + recommendations ---- */
+.dashboard-lower { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.deadline-row, .recommendation-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--np-border); color: var(--np-heading); text-decoration: none; }
+.row-list li:last-child > a { border-bottom: 0; }
+.deadline-row > strong { width: 52px; flex: 0 0 52px; color: var(--np-green); font-size: 11px; letter-spacing: .03em; }
+.deadline-row div, .recommendation-row div { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.deadline-row b, .recommendation-row strong { font-size: 13px; }
+.deadline-row small, .recommendation-row small { color: var(--np-muted); font-size: 12px; }
+.deadline-row:hover b, .recommendation-row:hover strong { text-decoration: underline; }
+.days-pill { padding: 4px 8px; border-radius: 6px; color: var(--np-green); background: var(--np-green-pale); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.days-pill.soon { color: var(--np-gold-text); background: #f8f0d9; }
+.recommendation-row > span { width: 86px; flex: 0 0 86px; padding: 5px; border-radius: 6px; color: var(--np-green); background: var(--np-green-pale); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-align: center; text-transform: uppercase; }
+.recommendation-row > b { color: var(--np-green); }
+
+/* ---- Events ---- */
+.events-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.event-card { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--np-border); border-radius: 8px; background: var(--np-card); }
+.event-card > div:last-child { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.event-card h3 { font-size: 13px; line-height: 1.3; }
+.event-card p { color: var(--np-muted); font-size: 12px; line-height: 1.4; }
+.event-card .event-meta { color: var(--np-text-secondary); font-size: 11px; }
+.date-tile { width: 54px; height: 62px; flex: 0 0 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 8px; background: var(--np-page-bg); }
+.date-tile small { color: var(--np-muted); font-size: 10px; }
+.date-tile strong { color: var(--np-green); font-family: var(--np-font-serif); font-size: 23px; font-weight: 400; }
+.type-tag { padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+.type-career-fair { color: var(--np-green); background: var(--np-green-pale); }
+.type-info-session { color: var(--np-tone-applied-text); background: var(--np-tone-applied-bg); }
+.type-club-meeting { color: var(--np-tone-interview-text); background: var(--np-tone-interview-bg); }
+.event-rsvp { margin-top: 2px; padding: 0; border: 0; background: transparent; color: var(--np-green); font: 600 12px var(--np-font-sans); cursor: pointer; }
+.event-rsvp.active { color: var(--np-muted); }
+.event-rsvp:hover { text-decoration: underline; }
+
+.disclaimer { color: var(--np-muted); font-size: 11px; line-height: 1.45; }
+
+/* ---- Small pages (Skill Builder, Get Involved, placeholders) ---- */
+.np-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.np-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--np-border); }
+.np-list li:last-child { border-bottom: 0; }
+.np-list strong { font-size: 13px; }
+.np-list small { display: block; margin-top: 3px; color: var(--np-muted); font-size: 12px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chip-row li { padding: 5px 10px; border-radius: 6px; color: var(--np-green); background: var(--np-green-pale); font-size: 12px; font-weight: 600; }
+.inline-form { display: flex; gap: 8px; }
+.inline-form input { min-width: 0; flex: 1; height: 38px; padding: 0 11px; border: 1px solid var(--np-border-input); border-radius: 8px; font: 13px var(--np-font-sans); }
+
+/* ---- Stack cards under about 1000px ---- */
+@media (max-width: 1000px) {
+  .dashboard-hero-grid, .dashboard-lower { grid-template-columns: 1fr; }
+  .events-grid { grid-template-columns: 1fr; }
+  .dashboard-board { grid-template-columns: repeat(4, 200px); }
+}
+@media (max-width: 600px) {
+  .intro { flex-direction: column; align-items: flex-start; }
+  .snapshot { align-items: flex-start; }
+  .card-title { flex-wrap: wrap; }
+}
+
+/* Filters on the Events page */
+.np-select { height: 38px; padding: 0 11px; border: 1px solid var(--np-border); border-radius: 8px; background: var(--np-card); font: 13px var(--np-font-sans); color: var(--np-heading); }
+.np-check { display: flex; align-items: center; gap: 6px; color: var(--np-text-secondary); font-size: 12px; white-space: nowrap; }

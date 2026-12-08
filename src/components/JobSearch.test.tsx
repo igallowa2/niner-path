@@ -6,6 +6,7 @@ import { JobSearch } from './JobSearch'
 import { FILTER_PREFS_KEY } from '../lib/findJobs'
 import type { CareerSearchResponse, JobSearchResponse } from '../../shared/api'
 import { finishOnboardingForTest } from '../test/profile'
+import { renderWithStore } from '../test/renderWithStore'
 
 // The browser code only calls OUR /api routes. Here we fake those replies,
 // so these tests never touch the real server, Adzuna, or O*NET.
@@ -87,8 +88,7 @@ async function search(text: string, location = '') {
 
 describe('Find Jobs: layout from the profile and sample data', () => {
   it('shows the header, profile subtitle, and the default view', () => {
-    render(<JobSearch />)
-    expect(screen.getByText('Welcome back, Sam')).toBeInTheDocument()
+    renderWithStore(<JobSearch />)
     expect(screen.getByRole('heading', { name: 'Find Jobs', level: 1 })).toBeInTheDocument()
     expect(screen.getByText('Economics · Software Development minor · Graduating December 2026 · Targeting Data Analyst roles')).toBeInTheDocument()
     expect(subtitle()).toHaveTextContent('5 sample openings · Paid · Best match')
@@ -98,7 +98,7 @@ describe('Find Jobs: layout from the profile and sample data', () => {
   })
 
   it('shows the first job in the detail panel with skills, timeline, and follow-up', () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     expect(detail().getByRole('heading', { name: 'Data Analyst Program' })).toBeInTheDocument()
     expect(detail().getByText('You match 6 of 9 skills')).toBeInTheDocument()
     expect(detail().getByRole('progressbar')).toHaveAttribute('aria-valuenow', '6')
@@ -109,7 +109,7 @@ describe('Find Jobs: layout from the profile and sample data', () => {
   })
 
   it('updates the detail panel when another card is clicked', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const card = screen.getByRole('button', { name: /^Truist Commercial Credit Analyst/ })
     await userEvent.setup().click(card)
     expect(detail().getByRole('heading', { name: 'Commercial Credit Analyst' })).toBeInTheDocument()
@@ -119,7 +119,7 @@ describe('Find Jobs: layout from the profile and sample data', () => {
 
 describe('Find Jobs: search', () => {
   it('filters by keyword when Enter is pressed, and also searches live listings', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     await search('credit')
     expect(companies()).toEqual(['Truist'])
     expect(subtitle()).toHaveTextContent('1 sample opening')
@@ -127,7 +127,7 @@ describe('Find Jobs: search', () => {
   })
 
   it('matches "remote" to remote jobs and shows a friendly empty state', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const user = await search('', 'remote')
     expect(screen.getByText('No openings match')).toBeInTheDocument()
 
@@ -138,7 +138,7 @@ describe('Find Jobs: search', () => {
   })
 
   it('does not call the live search when the keyword box is empty', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     await search('')
     expect(liveCalls()).toEqual([])
     expect(screen.getByText('Search above to see real openings from Adzuna.')).toBeInTheDocument()
@@ -147,7 +147,7 @@ describe('Find Jobs: search', () => {
 
 describe('Find Jobs: collapsible filters', () => {
   it('starts collapsed with Paid selected and shown as a removable chip', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const toggle = screen.getByRole('button', { name: /^Filters/ })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(toggle).toHaveTextContent('(1)')
@@ -158,7 +158,7 @@ describe('Find Jobs: collapsible filters', () => {
   })
 
   it('opens with the keyboard and applies OR within a group, AND across groups', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const user = userEvent.setup()
     screen.getByRole('button', { name: /^Filters/ }).focus()
     await user.keyboard('{Enter}')
@@ -183,7 +183,7 @@ describe('Find Jobs: collapsible filters', () => {
   })
 
   it('collapses each group on its own', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^Filters/ }))
     const group = screen.getByRole('button', { name: 'Location' })
@@ -193,13 +193,13 @@ describe('Find Jobs: collapsible filters', () => {
   })
 
   it('remembers the open panel and selected filters after a reload', async () => {
-    const { unmount } = render(<JobSearch />)
+    const { unmount } = renderWithStore(<JobSearch />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^Filters/ }))
     await user.click(screen.getByRole('button', { name: 'Internship' }))
     unmount()
 
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     expect(screen.getByRole('button', { name: /^Filters/ })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: 'Internship' })).toHaveAttribute('aria-pressed', 'true')
     expect(JSON.parse(localStorage.getItem(FILTER_PREFS_KEY)!).selected).toEqual(['Paid', 'Internship'])
@@ -208,14 +208,14 @@ describe('Find Jobs: collapsible filters', () => {
   it('still works when localStorage is blocked', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     expect(subtitle()).toHaveTextContent('5 sample openings · Paid · Best match')
   })
 })
 
 describe('Find Jobs: bookmarks and quick links', () => {
   it('saves a sample job to the tracker from its save icon', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const user = userEvent.setup()
     await user.click(screen.getAllByRole('button', { name: 'Save job to tracker' })[0])
     expect(await screen.findByText('Saved to Job Tracker')).toBeInTheDocument()
@@ -224,7 +224,7 @@ describe('Find Jobs: bookmarks and quick links', () => {
   })
 
   it('applies each quick-link view, and clicking again goes back to Best match', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: /Closing this week/ }))
@@ -244,7 +244,7 @@ describe('Find Jobs: bookmarks and quick links', () => {
 
 describe('Find Jobs: live listings', () => {
   it('shows live results from our own /api/jobs route and saves one to the tracker', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     const user = await search('data analyst', 'Charlotte')
 
     const live = within(screen.getByRole('region', { name: 'Live listings' }))
@@ -261,21 +261,21 @@ describe('Find Jobs: live listings', () => {
   })
 
   it('searches remote live jobs anywhere when the location is "remote"', async () => {
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     await search('analyst', 'remote')
     expect(liveCalls()[0]).toBe('/api/jobs?what=analyst+remote&page=1')
   })
 
   it('shows friendly messages when the live search fails', async () => {
     apiReply = async () => json({ error: { code: 'rate_limited', message: 'Adzuna rate limit reached.' } }, 429)
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     await search('analyst')
     expect(await screen.findByRole('alert')).toHaveTextContent('free search limit')
   })
 
   it('shows a friendly message when our server cannot be reached', async () => {
     apiReply = async () => { throw new TypeError('Failed to fetch') }
-    render(<JobSearch />)
+    renderWithStore(<JobSearch />)
     await search('analyst')
     expect(await screen.findByRole('alert')).toHaveTextContent("Can't reach the Niner Path server")
   })
@@ -287,7 +287,9 @@ describe('Explore Careers → Find Jobs', () => {
     render(<App />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('link', { name: 'Explore Careers' }))
+    // Explore Careers is linked from Skill Builder now (it isn't in the new sidebar).
+    await user.click(screen.getByRole('link', { name: 'Skill Builder' }))
+    await user.click(await screen.findByRole('link', { name: 'Explore careers →' }))
     expect(await screen.findByLabelText('Major, interest, or keyword')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Major, interest, or keyword'), 'economics')
     await user.click(screen.getByRole('button', { name: 'Explore careers' }))
@@ -302,10 +304,11 @@ describe('Explore Careers → Find Jobs', () => {
     expect(screen.getByRole('link', { name: 'Find Jobs' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('shows Find Jobs and Explore Careers in the sidebar next to the Job Tracker', () => {
+  it('shows the welcome bar and the career links in the sidebar', () => {
     render(<App />)
+    expect(screen.getByText('Welcome back, Sam')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Job Tracker' })).toHaveAttribute('href', '#/jobs')
     expect(screen.getByRole('link', { name: 'Find Jobs' })).toHaveAttribute('href', '#/find-jobs')
-    expect(screen.getByRole('link', { name: 'Explore Careers' })).toHaveAttribute('href', '#/careers')
+    expect(screen.getByRole('link', { name: 'Skill Builder' })).toHaveAttribute('href', '#/skills')
   })
 })

@@ -1,11 +1,10 @@
 /**
  * The student's completed and in-progress courses.
  *
- * Saved in localStorage for now. This is the only file that knows where they're stored:
- * when the team adds a CompletedCourse table to the database (or a transcript import),
- * change `loadCompletedCourses` / `saveCompletedCourses` and nothing else.
+ * The app keeps them in the shared store now (src/store, the `degree` part; use
+ * useCompletedCourses from src/store/hooks.ts). This file reads the older
+ * `niner-path.completedCourses` key so courses saved before the store existed are kept.
  */
-import { useEffect, useState } from 'react'
 import { normalizeCode } from './progress'
 import type { CompletedCourse, LetterGrade } from './types'
 
@@ -33,28 +32,5 @@ export function loadCompletedCourses(): CompletedCourse[] {
     return Array.isArray(value) ? value.filter(isCompletedCourse).map((c) => ({ ...c, code: normalizeCode(c.code) })) : []
   } catch {
     return []
-  }
-}
-
-export function saveCompletedCourses(courses: CompletedCourse[]): void {
-  try {
-    localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify(courses))
-  } catch {
-    // Storage blocked (e.g. private browsing): the list still works until the page closes.
-  }
-}
-
-/** React state for the course list, saved automatically. */
-export function useCompletedCourses() {
-  const [courses, setCourses] = useState<CompletedCourse[]>(loadCompletedCourses)
-  useEffect(() => saveCompletedCourses(courses), [courses])
-
-  return {
-    courses,
-    add: (course: CompletedCourse) =>
-      setCourses((list) => [...list.filter((c) => c.code !== normalizeCode(course.code)), { ...course, code: normalizeCode(course.code) }]),
-    update: (code: string, changes: Partial<Omit<CompletedCourse, 'code'>>) =>
-      setCourses((list) => list.map((c) => (c.code === code ? { ...c, ...changes } : c))),
-    remove: (code: string) => setCourses((list) => list.filter((c) => c.code !== code)),
   }
 }

@@ -1,6 +1,6 @@
 // My Degree, Course Planner, and Dashboard with a fake catalog API (no server or database needed).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CoursePlanner } from './CoursePlanner'
 import { Dashboard } from './Dashboard'
@@ -8,8 +8,10 @@ import { MyDegree } from './MyDegree'
 import { ADVISOR_NOTE } from './degree/DegreeParts'
 import { clearCatalogCache, PROGRAM_KEY } from '../lib/catalog/data'
 import { COMPLETED_COURSES_KEY } from '../lib/catalog/completedCourses'
+import { STORE_KEY } from '../store/StoreProvider'
 import type { CatalogCourse, ProgramDetail, ProgramSummary } from '../types'
 import { finishOnboardingForTest } from '../test/profile'
+import { renderWithStore } from '../test/renderWithStore'
 
 const course = (code: string, title: string, prerequisites = ''): CatalogCourse => ({
   code, title, minCredits: 3, maxCredits: 3, creditsText: '3', description: '', prerequisites, corequisites: '', restrictions: '',
@@ -59,7 +61,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('My Degree', () => {
   it('loads the program from the API, with the advisor note', async () => {
-    render(<MyDegree />)
+    renderWithStore(<MyDegree />)
     expect(screen.getByText('Loading your degree requirements…')).toBeInTheDocument()
     expect(await screen.findByText('Economics, Business Concentration, B.S. · 2026-2027 catalog')).toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent(ADVISOR_NOTE)
@@ -69,7 +71,7 @@ describe('My Degree', () => {
   })
 
   it('adds a course with the searchable picker and updates progress', async () => {
-    render(<MyDegree />)
+    renderWithStore(<MyDegree />)
     const user = userEvent.setup()
     await user.type(await screen.findByRole('combobox', { name: 'Add a course' }), 'micro')
     await user.keyboard('{Enter}')
@@ -77,11 +79,12 @@ describe('My Degree', () => {
     const section = within(screen.getByRole('region', { name: 'Major Courses' }))
     expect(section.getAllByText('Done')).toHaveLength(1) // ECON 3112 is done, ECON 3125 is still needed
     expect(screen.getByRole('progressbar', { name: 'Degree credits completed' })).toHaveAttribute('aria-valuenow', '3')
-    expect(JSON.parse(localStorage.getItem(COMPLETED_COURSES_KEY)!)).toEqual([{ code: 'ECON 3112', status: 'completed' }])
+    // Saved in the shared store, so the dashboard sees it too.
+    expect(JSON.parse(localStorage.getItem(STORE_KEY)!).degree.completedCourses).toEqual([{ code: 'ECON 3112', status: 'completed' }])
   })
 
   it('lets you add a course code that is not in the catalog data', async () => {
-    render(<MyDegree />)
+    renderWithStore(<MyDegree />)
     const user = userEvent.setup()
     await user.type(await screen.findByRole('combobox', { name: 'Add a course' }), 'engl 1101')
     expect(screen.getByRole('option', { name: /ENGL 1101 Not in the catalog data/ })).toBeInTheDocument()
@@ -90,7 +93,7 @@ describe('My Degree', () => {
   })
 
   it('switches programs and remembers the choice by name', async () => {
-    render(<MyDegree />)
+    renderWithStore(<MyDegree />)
     const user = userEvent.setup()
     await user.selectOptions(await screen.findByLabelText('Program'), 'Finance, Finance Concentration, B.S.B.A.')
     expect(await screen.findByRole('heading', { name: 'Finance Core' })).toBeInTheDocument()
@@ -99,7 +102,7 @@ describe('My Degree', () => {
 
   it('shows a clear error with Try again when the server is down', async () => {
     serverUp = false
-    render(<MyDegree />)
+    renderWithStore(<MyDegree />)
     expect(await screen.findByText(/Can't reach the Niner Path server/)).toBeInTheDocument()
     serverUp = true
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
@@ -110,7 +113,7 @@ describe('My Degree', () => {
 describe('Course Planner', () => {
   it('lists needed courses whose prerequisites are met, with the advisor note', async () => {
     localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify([{ code: 'ECON 3112', status: 'completed', grade: 'B' }]))
-    render(<CoursePlanner />)
+    renderWithStore(<CoursePlanner />)
     expect(await screen.findByRole('heading', { name: 'Applied Econometrics' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Intermediate Microeconomics' })).not.toBeInTheDocument() // already done
     expect(screen.getByRole('note')).toHaveTextContent(ADVISOR_NOTE)
@@ -119,7 +122,7 @@ describe('Course Planner', () => {
   })
 
   it('hides courses whose prerequisites are not met', async () => {
-    render(<CoursePlanner />)
+    renderWithStore(<CoursePlanner />)
     expect(await screen.findByRole('heading', { name: 'Intermediate Microeconomics' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Applied Econometrics' })).not.toBeInTheDocument()
   })
@@ -129,14 +132,14 @@ describe('Dashboard', () => {
   it('shows real credit progress from the catalog', async () => {
     finishOnboardingForTest()
     localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify([{ code: 'ECON 3112', status: 'completed' }]))
-    render(<Dashboard />)
+    renderWithStore(<Dashboard />)
     await screen.findByText(/of \d+ credits/)
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3')
+    expect(screen.getByRole('progressbar', { name: 'Degree progress' })).toHaveAttribute('aria-valuenow', '3')
   })
 
   it("shows the student's catalog year and graduation from onboarding, not the catalog's", async () => {
     finishOnboardingForTest({ catalogYear: '2023-2024', graduationTerm: 'December 2026' })
-    render(<Dashboard />)
+    renderWithStore(<Dashboard />)
     expect(await screen.findByText('2023-2024')).toBeInTheDocument()
     expect(screen.getByText('December 2026')).toBeInTheDocument()
     expect(screen.queryByText('2026-2027')).not.toBeInTheDocument()

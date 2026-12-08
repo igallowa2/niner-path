@@ -10,6 +10,8 @@ const EMPTY: ApplicationInput = {
   jobType: 'Internship',
   industry: '',
   deadline: '',
+  interviewAt: '',
+  offerReplyBy: '',
   status: 'Saved',
   postingUrl: '',
 }
@@ -49,6 +51,9 @@ export function AddApplicationForm({ onSave, onCancel }: Props) {
         location: values.location.trim(),
         industry: values.industry.trim(),
         postingUrl: values.postingUrl.trim(),
+        // Drop a date left over from a status the user switched away from.
+        interviewAt: values.status === 'Interviewing' ? values.interviewAt : '',
+        offerReplyBy: values.status === 'Offer' ? values.offerReplyBy : '',
       })
       // On success the parent closes this form.
     } catch (err) {
@@ -110,6 +115,18 @@ export function AddApplicationForm({ onSave, onCancel }: Props) {
             <input id="postingUrl" value={values.postingUrl} onChange={(e) => update('postingUrl', e.target.value)} placeholder="https://..." />
           </Field>
         </div>
+
+        {/* The key date for later stages. Only asked when it applies, to keep the form short. */}
+        {values.status === 'Interviewing' && (
+          <Field label="Interview date and time (ET)" id="interviewAt" error={errors.interviewAt}>
+            <input id="interviewAt" type="datetime-local" value={values.interviewAt} onChange={(e) => update('interviewAt', e.target.value)} />
+          </Field>
+        )}
+        {values.status === 'Offer' && (
+          <Field label="Reply to offer by" id="offerReplyBy" error={errors.offerReplyBy}>
+            <input id="offerReplyBy" type="date" value={values.offerReplyBy} onChange={(e) => update('offerReplyBy', e.target.value)} />
+          </Field>
+        )}
 
         {formError && <p className="error" role="alert">{formError}</p>}
 

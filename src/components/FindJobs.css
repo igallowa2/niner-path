@@ -10,17 +10,6 @@
 }
 .fj-page * { min-width: 0; }
 
-/* ---------- Header bar ---------- */
-.app-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.app-header-welcome { font-weight: 600; font-size: 15px; }
-.app-header-actions { display: flex; align-items: center; gap: 8px; flex: none; }
-.icon-btn { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
-.icon-btn:hover { background: #ecebe4; }
-.account { position: relative; display: flex; align-items: center; gap: 2px; }
-.avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--green); color: #fff; font-size: 13px; font-weight: 600; }
-.account-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: min(280px, 80vw); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: 0 8px 24px rgba(20, 30, 25, .12); display: grid; gap: 4px; }
-.account-name { font-weight: 600; }
-.account-menu-link { margin-top: 6px; color: var(--green); font-size: 13px; font-weight: 600; }
 
 /* ---------- Title + search ---------- */
 .fj-heading h1 { font-size: 32px; font-weight: 600; color: var(--fj-heading); margin-bottom: 4px; }

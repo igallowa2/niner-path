@@ -16,16 +16,6 @@
 body { margin: 0; background: var(--bg); }
 h1, h2, h3, p { margin: 0; }
 
-.layout { display: flex; min-height: 100vh; }
-.sidebar { width: 220px; background: var(--sidebar); border-right: 1px solid var(--line); padding: 24px 16px; }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; margin-bottom: 28px; }
-.brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--green); color: #fff; }
-.nav-group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px 8px; }
-.nav-group:not(:first-child) { margin-top: 24px; }
-.nav-item { display: block; padding: 10px 12px; border-radius: 8px; color: var(--text); text-decoration: none; }
-.nav-item:hover { background: #e9ebe3; }
-.nav-item.active { background: #e3e8df; font-weight: 600; }
-.content { flex: 1; padding: 32px; max-width: 960px; }
 
 .tracker-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; gap: 16px; }
 .tracker-header h1 { font-size: 30px; font-weight: 500; margin-bottom: 4px; }
@@ -43,6 +33,7 @@ h1, h2, h3, p { margin: 0; }
 .list { display: grid; gap: 12px; }
 .follow-up-reminder { background: #fff8e1; border: 1px solid #eadca8; border-radius: 12px; padding: 12px 16px; color: #604d12; font-size: 14px; }
 .card { display: flex; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.card.card-focused { border-color: var(--green); box-shadow: 0 0 0 3px rgba(31, 77, 58, .15); outline: none; }
 .logo { flex: none; width: 40px; height: 40px; border-radius: 8px; background: var(--sidebar); display: grid; place-items: center; font-weight: 600; font-size: 13px; }
 .card-body { flex: 1; min-width: 0; }
 .company { font-size: 13px; color: var(--muted); }
@@ -144,11 +135,13 @@ h1, h2, h3, p { margin: 0; }
   .search-form { grid-template-columns: 1fr; }
   .search-form .field:only-of-type { grid-column: auto; }
   .career { flex-wrap: wrap; }
-  .layout { flex-direction: column; }
-  .sidebar { width: auto; padding: 16px; }
-  .content { padding: 16px; }
   .row { grid-template-columns: 1fr; }
   .card { flex-wrap: wrap; }
   .card-side { flex-direction: row; align-items: center; width: 100%; justify-content: space-between; }
   .degree-details { gap: 24px; flex-wrap: wrap; }
 }
+
+/* Course Planner: the semester plan */
+.plan-card { flex-direction: column; }
+.plan-list { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.plan-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }

@@ -1,14 +1,19 @@
 import { useState } from 'react'
-import { useCompletedCourses } from '../lib/catalog/completedCourses'
-import { termOfferings, useDegreeProgram } from '../lib/catalog/data'
+import { termOfferings } from '../lib/catalog/data'
 import { getAvailableCourses } from '../lib/catalog/progress'
+import { nextSemester } from '../lib/date'
+import { useCompletedCourses, useDegreeProgram, useStore } from '../store/hooks'
 import { AdvisorNote, DegreeError, DegreeLoading } from './degree/DegreeParts'
 
 /** Courses the student can take next: still needed, prerequisites met, optionally offered in a term. */
 export function CoursePlanner() {
   const { data, retry } = useDegreeProgram()
   const { courses } = useCompletedCourses()
+  const { state, now, dispatch } = useStore()
   const [term, setTerm] = useState('')
+  // Courses are added to the chosen term, or to next semester when "Any term" is picked.
+  const planTerm = term || nextSemester(now)
+  const planned = state.coursePlan.find((p) => p.term === planTerm)?.courses ?? []
 
   const header = (
     <header className="tracker-header">
@@ -51,6 +56,26 @@ export function CoursePlanner() {
         </p>
       </div>
 
+      <section className="card plan-card" aria-labelledby="plan-title">
+        <div className="card-body">
+          <h2 id="plan-title" className="role">Your plan for {planTerm}</h2>
+          {planned.length === 0 ? (
+            <p className="muted small">Nothing planned yet. Use "Add to {planTerm} plan" on a course below.</p>
+          ) : (
+            <ul className="plan-list">
+              {planned.map((c) => (
+                <li key={c.code}>
+                  <span><strong>{c.code}</strong>{c.title ? ` · ${c.title}` : ''}{c.credits !== null ? ` · ${c.credits} credits` : ''}</span>
+                  <button type="button" className="link-btn" onClick={() => dispatch({ type: 'plan/removeCourse', term: planTerm, code: c.code })} aria-label={`Remove ${c.code} from ${planTerm} plan`}>
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
       {courses.length === 0 && (
         <p className="muted">
           Add the courses you've taken on <a href="#/degree">My Degree</a> to see what you can take next.
@@ -84,6 +109,17 @@ export function CoursePlanner() {
               <div className="card-side">
                 {offered && <span className="badge req-done">Offered {term}</span>}
                 {prereqNeedsReview && <span className="badge req-review">Check prerequisites</span>}
+                {planned.some((p) => p.code === code) ? (
+                  <span className="badge req-done">In your {planTerm} plan</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    onClick={() => dispatch({ type: 'plan/addCourse', term: planTerm, course: { code, title: course?.title ?? '', credits: course?.credits ?? null } })}
+                  >
+                    Add to {planTerm} plan
+                  </button>
+                )}
               </div>
             </li>
           ))}

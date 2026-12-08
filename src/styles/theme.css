@@ -40,6 +40,17 @@
   --np-border-dashed: #aeb9b0;
   --np-divider: #e2e5df;
 
+  /* App shell and dashboard (Figma "Dashboard" screen) */
+  --np-muted: #70776e; /* secondary text on the dashboard */
+  --np-check-border: #a7b4a9; /* unchecked setup task box */
+  --np-tone-saved-text: #70776e;
+  --np-tone-saved-bg: #f5f6f2;
+  --np-tone-applied-text: #42647d;
+  --np-tone-applied-bg: #eaf0f5;
+  --np-tone-interview-text: #66537d;
+  --np-tone-interview-bg: #f0ebf5;
+  --np-shadow-menu: 0 12px 32px rgba(23, 61, 48, 0.15);
+
   /* Feedback */
   --np-error-text: #884f48;
   --np-error-bg: #f6ece8;

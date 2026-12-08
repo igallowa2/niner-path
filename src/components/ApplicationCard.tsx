@@ -1,9 +1,12 @@
+import { getKeyDate, keyDateLabel } from '../store/selectors'
 import { STATUSES, type Application, type Status } from '../types'
 
 interface Props {
   app: Application
   onStatusChange: (id: string, status: Status) => void
   onDelete: (app: Application) => void
+  /** Highlight this card (opened from the dashboard). */
+  focused?: boolean
 }
 
 function initials(company: string) {
@@ -16,19 +19,26 @@ function formatDate(iso: string) {
   return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-export function ApplicationCard({ app, onStatusChange, onDelete }: Props) {
+export function ApplicationCard({ app, onStatusChange, onDelete, focused = false }: Props) {
   const meta = [app.location, app.jobType, app.industry].filter(Boolean).join(' · ')
   const lastChange = app.timeline[app.timeline.length - 1]
+  const key = getKeyDate(app)
 
   return (
-    <article className="card" aria-label={`${app.company}, ${app.role}`}>
+    <article
+      id={`app-${app.id}`}
+      className={`card${focused ? ' card-focused' : ''}`}
+      aria-label={`${app.company}, ${app.role}`}
+      aria-current={focused ? 'true' : undefined}
+      tabIndex={focused ? -1 : undefined}
+    >
       <div className="logo" aria-hidden="true">{initials(app.company)}</div>
       <div className="card-body">
         <p className="company">{app.company}</p>
         <h3 className="role">{app.role}</h3>
         {meta && <p className="muted small">{meta}</p>}
         <p className="muted small">
-          {app.deadline ? `Apply by ${formatDate(app.deadline)}` : 'No deadline set'}
+          {key ? keyDateLabel(key) : app.deadline ? `Apply by ${formatDate(app.deadline)}` : 'No deadline set'}
           {lastChange && ` · ${lastChange.status} on ${formatDate(lastChange.date)}`}
         </p>
       </div>

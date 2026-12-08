@@ -290,7 +290,7 @@ describe('App: onboarding is the way in', () => {
     const user = userEvent.setup()
     await goToStep(user, 5)
     await user.click(screen.getByRole('button', { name: /Go to my dashboard/ }))
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your next steps, all in one place.' })).toBeInTheDocument()
     expect(window.location.hash).toBe('#/dashboard')
   })
 })

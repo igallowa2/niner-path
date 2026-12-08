@@ -1,0 +1,94 @@
+/**
+ * The shape of the shared app store (src/store/StoreProvider.tsx).
+ * Every page reads the same data from here, so a change on one page shows up on the others.
+ */
+import type { CompletedCourse } from '../lib/catalog/types'
+import type { StudentProfile } from '../lib/profile'
+import type { Application } from '../types'
+
+/** The student's onboarding answers that the dashboard uses. Read-only here: edit them in onboarding. */
+export interface ProfileSlice extends StudentProfile {
+  /** "Sam" (preferred name if given). Same as firstName, kept for readability. */
+  preferredName: string
+  skills: string[]
+  industries: string[]
+}
+
+export interface DegreeSlice {
+  /**
+   * Courses the student has finished or is taking. Credits come from the catalog
+   * (see getDegreeProgress in ./selectors.ts), so they always match the official numbers.
+   */
+  completedCourses: CompletedCourse[]
+}
+
+/** One course the student plans to take. Title and credits are copied from the catalog when added. */
+export interface PlannedCourse {
+  code: string
+  /** '' when the course isn't in our catalog data yet. */
+  title: string
+  credits: number | null
+}
+
+export interface SemesterPlan {
+  /** "Spring 2027", same names as src/data/catalog/term-offerings.json */
+  term: string
+  courses: PlannedCourse[]
+}
+
+/** Applications live in the database. The store keeps the latest copy from the API. */
+export interface ApplicationsSlice {
+  status: 'loading' | 'ready' | 'error'
+  error: string
+  items: Application[]
+}
+
+export const EVENT_TYPES = ['Career fair', 'Info session', 'Club meeting'] as const
+export type EventType = (typeof EVENT_TYPES)[number]
+
+export interface CampusEvent {
+  id: string
+  title: string
+  /** YYYY-MM-DD */
+  date: string
+  /** "10 AM - 2 PM", free text */
+  time: string
+  location: string
+  type: EventType
+  description: string
+  rsvp: boolean
+  /** Used by "Based on your path": companies and industries this event is about. */
+  companies: string[]
+  industries: string[]
+}
+
+export interface SkillsSlice {
+  /** Skills the student already has (starts from their onboarding answers). */
+  has: string[]
+  /** Skills they want to build next. */
+  target: string[]
+}
+
+export interface Club {
+  id: string
+  name: string
+  description: string
+  /** Career goals this club helps with, e.g. "Data Analyst". */
+  relatedRoles: string[]
+  joined: boolean
+}
+
+export interface StoreState {
+  profile: ProfileSlice
+  degree: DegreeSlice
+  coursePlan: SemesterPlan[]
+  applications: ApplicationsSlice
+  events: CampusEvent[]
+  skills: SkillsSlice
+  involvement: Club[]
+  /** true while the local slices still hold the sample data from mockData.ts. */
+  usingSampleData: boolean
+}
+
+/** The parts of the store saved in localStorage (profile comes from onboarding, applications from the API). */
+export type SavedState = Pick<StoreState, 'degree' | 'coursePlan' | 'events' | 'skills' | 'involvement' | 'usingSampleData'>

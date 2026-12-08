@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CareerExplorer } from './components/CareerExplorer'
 import { Dashboard } from './components/Dashboard'
 import { JobSearch } from './components/JobSearch'
@@ -8,25 +8,12 @@ import { MyDegree } from './components/MyDegree'
 import { Onboarding } from './components/onboarding/Onboarding'
 import { toJobKeyword } from './lib/jobs'
 import { isOnboardingComplete } from './lib/onboarding'
-
-const NAV = [
-  { group: 'Overview', items: [{ hash: '#/dashboard', label: 'Dashboard' }] },
-  {
-    group: 'Academics',
-    items: [
-      { hash: '#/degree', label: 'My Degree' },
-      { hash: '#/planner', label: 'Course Planner' },
-    ],
-  },
-  {
-    group: 'Career',
-    items: [
-      { hash: '#/jobs', label: 'Job Tracker' },
-      { hash: '#/find-jobs', label: 'Find Jobs' },
-      { hash: '#/careers', label: 'Explore Careers' },
-    ],
-  },
-]
+import { AppShell } from './components/shell/AppShell'
+import { EventsPage } from './components/pages/EventsPage'
+import { GetInvolved } from './components/pages/GetInvolved'
+import { SkillBuilder } from './components/pages/SkillBuilder'
+import { AskNinerPath, MyProfile, Settings } from './components/pages/ComingSoon'
+import { StoreProvider } from './store/StoreProvider'
 
 export default function App() {
   const [route, setRoute] = useState(() => window.location.hash || '#/dashboard')
@@ -54,8 +41,12 @@ export default function App() {
     if (!onboarded && route !== '#/onboarding') window.history.replaceState(null, '', '#/onboarding')
   }, [onboarded, route])
 
+  // "#/jobs?app=123" -> page "#/jobs" with options app=123
+  const [path, query = ''] = route.split('?')
+  const params = new URLSearchParams(query)
+
   // Onboarding is full screen, without the sidebar. After it's finished, it only opens from "Edit my profile".
-  if (!onboarded || route === '#/onboarding') {
+  if (!onboarded || path === '#/onboarding') {
     const toDashboard = () => { window.location.hash = '#/dashboard' }
     const finish = () => {
       setOnboarded(true)
@@ -65,38 +56,23 @@ export default function App() {
   }
 
   let page
-  if (route === '#/degree') page = <MyDegree />
-  else if (route === '#/planner') page = <CoursePlanner />
-  else if (route === '#/jobs') page = <JobTracker />
-  else if (route === '#/find-jobs') page = <JobSearch key={jobSearch.n} initialWhat={jobSearch.what} autoSearch={jobSearch.auto} />
-  else if (route === '#/careers') page = <CareerExplorer onFindJobs={findJobsFor} />
+  if (path === '#/degree') page = <MyDegree />
+  else if (path === '#/planner') page = <CoursePlanner />
+  else if (path === '#/jobs') page = <JobTracker key={query} focusId={params.get('app') ?? ''} startAdding={params.get('add') === '1'} />
+  else if (path === '#/find-jobs') page = <JobSearch key={jobSearch.n} initialWhat={jobSearch.what} autoSearch={jobSearch.auto} />
+  else if (path === '#/careers') page = <CareerExplorer onFindJobs={findJobsFor} />
+  else if (path === '#/skills') page = <SkillBuilder />
+  else if (path === '#/involvement') page = <GetInvolved />
+  else if (path === '#/events') page = <EventsPage />
+  else if (path === '#/ask') page = <AskNinerPath />
+  else if (path === '#/profile') page = <MyProfile />
+  else if (path === '#/settings') page = <Settings />
   else page = <Dashboard />
 
+  // The store is created after onboarding, so it starts with the student's answers.
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">N</span> Niner Path</div>
-        <nav aria-label="Main">
-          {NAV.map(({ group, items }) => (
-            <Fragment key={group}>
-              <p className="nav-group">{group}</p>
-              {items.map(({ hash, label }) => (
-                <a
-                  key={hash}
-                  className={`nav-item${route === hash ? ' active' : ''}`}
-                  href={hash}
-                  aria-current={route === hash ? 'page' : undefined}
-                >
-                  {label}
-                </a>
-              ))}
-            </Fragment>
-          ))}
-        </nav>
-      </aside>
-      <main className="content">
-        {page}
-      </main>
-    </div>
+    <StoreProvider>
+      <AppShell route={path === '#/' || !path ? '#/dashboard' : path}>{page}</AppShell>
+    </StoreProvider>
   )
 }

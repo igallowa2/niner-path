@@ -1,35 +1,49 @@
-import { useCompletedCourses } from '../lib/catalog/completedCourses'
-import { useDegreeProgram } from '../lib/catalog/data'
-import { getDegreeProgress } from '../lib/catalog/progress'
-import { getProfile } from '../lib/profile'
-import { DegreeProgressCard } from './DegreeProgressCard'
+import { longDate } from '../lib/date'
+import { profileSummary } from '../lib/profile'
+import { useStore } from '../store/hooks'
+import { DeadlinesCard } from './dashboard/DeadlinesCard'
+import { DegreeProgressCard } from './dashboard/DegreeProgressCard'
+import { EventsRow } from './dashboard/EventsRow'
+import { GettingStartedCard } from './dashboard/GettingStartedCard'
+import { JobTrackerBoard } from './dashboard/JobTrackerBoard'
+import { RecommendationsCard } from './dashboard/RecommendationsCard'
+import './dashboard/dashboard.css'
 
+/** Everything on the dashboard comes from the shared store (src/store). */
 export function Dashboard() {
-  const { courses } = useCompletedCourses()
-  const { data } = useDegreeProgram()
-  // Catalog year and graduation come from the student's onboarding answers, not the catalog data.
-  const { catalogYear, graduation } = getProfile()
-  // Real progress from the student's courses; the card keeps its own defaults until the catalog loads.
-  const progress = data.status === 'ready' ? getDegreeProgress(courses, data.program, data.catalog) : undefined
+  const { state, now } = useStore()
 
   return (
-    <section className="dashboard">
-      <header className="tracker-header">
+    <div className="dashboard-page">
+      <header className="intro">
         <div>
-          <h1>Dashboard</h1>
-          <p className="muted">Keep track of your academic and career goals.</p>
+          <h1>Your next steps, all in one place.</h1>
+          <p>{profileSummary(state.profile)}</p>
+        </div>
+        <div className="snapshot">
+          <span>{longDate(now)}</span>
+          {state.usingSampleData && <span className="sample-pill" title="Remove it in Settings">Sample data</span>}
         </div>
       </header>
-      {progress ? (
-        <DegreeProgressCard
-          completedCredits={progress.completedCredits}
-          totalCredits={progress.totalCredits}
-          catalogYear={catalogYear}
-          expectedGraduation={graduation}
-        />
-      ) : (
-        <DegreeProgressCard catalogYear={catalogYear} expectedGraduation={graduation} />
-      )}
-    </section>
+
+      <div className="dashboard-hero-grid">
+        <GettingStartedCard />
+        <DegreeProgressCard />
+      </div>
+
+      <JobTrackerBoard />
+
+      <div className="dashboard-lower">
+        <DeadlinesCard />
+        <RecommendationsCard />
+      </div>
+
+      <EventsRow />
+
+      <p className="disclaimer">
+        Dashboard information is illustrative sample data. Confirm academic requirements with your advisor and
+        opportunity details with employers or campus services.
+      </p>
+    </div>
   )
 }
