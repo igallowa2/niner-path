@@ -76,6 +76,11 @@ export interface Club {
   /** Career goals this club helps with, e.g. "Data Analyst". */
   relatedRoles: string[]
   joined: boolean
+  /** Set for real clubs joined from NinerEngage (the Get Involved page). */
+  engageUrl?: string
+  logoUrl?: string
+  /** Interest groups from shared/clubs.ts */
+  interests?: string[]
 }
 
 export interface StoreState {
@@ -86,9 +91,11 @@ export interface StoreState {
   events: CampusEvent[]
   skills: SkillsSlice
   involvement: Club[]
+  /** Interest groups the student picked on Get Involved ("Business & Finance", ...). */
+  clubInterests: string[]
   /** true while the local slices still hold the sample data from mockData.ts. */
   usingSampleData: boolean
 }
 
 /** The parts of the store saved in localStorage (profile comes from onboarding, applications from the API). */
-export type SavedState = Pick<StoreState, 'degree' | 'coursePlan' | 'events' | 'skills' | 'involvement' | 'usingSampleData'>
+export type SavedState = Pick<StoreState, 'degree' | 'coursePlan' | 'events' | 'skills' | 'involvement' | 'clubInterests' | 'usingSampleData'>

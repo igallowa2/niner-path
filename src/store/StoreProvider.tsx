@@ -57,7 +57,8 @@ function loadSavedState(profile: ProfileSlice, sampleData: boolean): SavedState 
   try {
     const raw = localStorage.getItem(STORE_KEY)
     const value: unknown = raw ? JSON.parse(raw) : null
-    if (isSavedState(value)) return value
+    // Data saved before clubInterests existed doesn't have it: start it empty.
+    if (isSavedState(value)) return { ...value, clubInterests: Array.isArray(value.clubInterests) ? value.clubInterests : [] }
   } catch {
     // Blocked or broken storage: fall through and start fresh.
   }
@@ -99,15 +100,15 @@ export function StoreProvider({ children, sampleData = true }: Props) {
   const degreeProgram = useDegreeProgram()
 
   // Save the local parts whenever they change.
-  const { degree, coursePlan, events, skills, involvement, usingSampleData } = state
+  const { degree, coursePlan, events, skills, involvement, clubInterests, usingSampleData } = state
   useEffect(() => {
-    const saved: SavedState = { degree, coursePlan, events, skills, involvement, usingSampleData }
+    const saved: SavedState = { degree, coursePlan, events, skills, involvement, clubInterests, usingSampleData }
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved))
     } catch {
       // Storage blocked (e.g. private browsing): the data still works until the page closes.
     }
-  }, [degree, coursePlan, events, skills, involvement, usingSampleData])
+  }, [degree, coursePlan, events, skills, involvement, clubInterests, usingSampleData])
 
   // Load applications from the database when the app opens (and on "Try again").
   // Only the newest request counts, so a slow old reply can't overwrite a newer one.

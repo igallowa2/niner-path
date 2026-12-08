@@ -4,8 +4,9 @@
  */
 import { normalizeCode } from '../lib/catalog/progress'
 import type { CompletedCourse } from '../lib/catalog/types'
+import type { CatalogClub } from '../../shared/clubs'
 import type { Application } from '../types'
-import type { PlannedCourse, SavedState, StoreState } from './types'
+import type { Club, PlannedCourse, SavedState, StoreState } from './types'
 
 export type Action =
   // Applications (the API call happens first, in StoreProvider; these record the result)
@@ -27,6 +28,9 @@ export type Action =
   | { type: 'skills/markLearned'; skill: string }
   | { type: 'skills/addTarget'; skill: string }
   | { type: 'involvement/toggleJoined'; id: string }
+  | { type: 'clubs/toggleInterest'; interest: string }
+  | { type: 'clubs/join'; club: CatalogClub }
+  | { type: 'clubs/leave'; id: string }
   // Start over with empty local data (no sample data)
   | { type: 'sample/clear'; skills: string[] }
 
@@ -39,8 +43,12 @@ export function emptySavedState(skills: string[]): SavedState {
     events: [],
     skills: { has: [...skills], target: [] },
     involvement: [],
+    clubInterests: [],
   }
 }
+
+/** Real clubs are stored with this id prefix, so they never clash with the sample clubs. */
+export const catalogClubId = (id: string) => `engage-${id}`
 
 export function reducer(state: StoreState, action: Action): StoreState {
   switch (action.type) {
@@ -117,7 +125,38 @@ export function reducer(state: StoreState, action: Action): StoreState {
     case 'involvement/toggleJoined':
       return { ...state, involvement: state.involvement.map((c) => (c.id === action.id ? { ...c, joined: !c.joined } : c)) }
 
+    case 'clubs/toggleInterest': {
+      const has = state.clubInterests.includes(action.interest)
+      return {
+        ...state,
+        clubInterests: has ? state.clubInterests.filter((i) => i !== action.interest) : [...state.clubInterests, action.interest],
+      }
+    }
+    case 'clubs/join': {
+      const { club } = action
+      const id = catalogClubId(club.id)
+      const joined: Club = {
+        id,
+        name: club.name,
+        description: club.summary,
+        relatedRoles: [],
+        joined: true,
+        engageUrl: club.engageUrl,
+        logoUrl: club.logoUrl,
+        interests: club.interests,
+      }
+      return { ...state, involvement: [...state.involvement.filter((c) => c.id !== id), joined] }
+    }
+    case 'clubs/leave':
+      return { ...state, involvement: state.involvement.filter((c) => c.id !== action.id) }
+
     case 'sample/clear':
-      return { ...state, ...emptySavedState(action.skills) }
+      // Keep the student's own picks (interests and real clubs they joined); clear only the sample data.
+      return {
+        ...state,
+        ...emptySavedState(action.skills),
+        clubInterests: state.clubInterests,
+        involvement: state.involvement.filter((c) => c.engageUrl),
+      }
   }
 }

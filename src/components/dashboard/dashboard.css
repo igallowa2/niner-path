@@ -136,3 +136,27 @@
 /* Filters on the Events page */
 .np-select { height: 38px; padding: 0 11px; border: 1px solid var(--np-border); border-radius: 8px; background: var(--np-card); font: 13px var(--np-font-sans); color: var(--np-heading); }
 .np-check { display: flex; align-items: center; gap: 6px; color: var(--np-text-secondary); font-size: 12px; white-space: nowrap; }
+
+/* ---- Get Involved: interests and club lists ---- */
+.interest-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.interest-chip { padding: 7px 12px; border: 1px solid var(--np-border-chip); border-radius: 999px; background: var(--np-card); color: var(--np-text-label); font: 500 12px var(--np-font-sans); cursor: pointer; }
+.interest-chip:hover { border-color: var(--np-green-soft-border); }
+.interest-chip.active { border-color: var(--np-green-soft-border); background: var(--np-green-pale); color: var(--np-green); font-weight: 600; }
+.interest-chip:focus-visible { outline: 2px solid var(--np-green); outline-offset: 2px; }
+.club-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.club-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--np-border); }
+.club-row:last-child { border-bottom: 0; }
+.club-row > div:nth-child(2) { display: flex; flex-direction: column; gap: 4px; }
+.club-row strong { font-size: 13px; }
+.club-row small { color: var(--np-muted); font-size: 12px; line-height: 1.45; }
+.club-logo { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--np-page-bg); }
+.club-logo-fallback { display: grid; place-items: center; color: var(--np-green); background: var(--np-green-pale); font-size: 12px; font-weight: 700; }
+.club-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
+.club-tags li { padding: 2px 6px; border-radius: 5px; color: var(--np-text-secondary); background: var(--np-surface-readonly); font-size: 10px; font-weight: 600; }
+.club-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.club-filters input { max-width: 360px; }
+@media (max-width: 600px) {
+  .club-row { grid-template-columns: 40px minmax(0, 1fr); }
+  .club-actions { grid-column: 2; flex-direction: row; align-items: center; }
+  .club-filters { flex-wrap: wrap; }
+}

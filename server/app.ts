@@ -8,12 +8,14 @@
  *   GET    /api/careers?keyword=...           -> CareerSearchResponse
  *   GET    /api/colleges, /api/programs[?college&type&search], /api/programs/:id
  *   GET    /api/courses[?prefix=ECON], /api/courses/:code   -> course catalog (read-only)
+ *   GET    /api/clubs                         -> ClubsResponse (UNC Charlotte clubs from NinerEngage, cached 24h)
  *   GET    /api/health                        -> which services are configured (no secrets)
  *
  * Express 5 passes errors from async handlers to the error handler at the bottom.
  */
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { ApiErrorBody, CareerSearchResponse, JobSearchResponse } from '../shared/api'
+import type { ClubsResponse } from '../shared/clubs'
 import { searchAdzuna } from './adzuna'
 import {
   createApplication,
@@ -27,6 +29,7 @@ import {
 import { CatalogNotFoundError, getCourse, getProgram, listColleges, listCourses, listPrograms } from './catalogRepository'
 import { TtlCache } from './cache'
 import { ApiError, isConfigured } from './errors'
+import { fetchAllClubs } from './ninerEngage'
 import { searchOnet } from './onet'
 import { rateLimit, type RateLimitOptions } from './rateLimit'
 
@@ -47,6 +50,8 @@ export const MAX_QUERY_LENGTH = 100
 const MAX_PAGE = 50
 const JOBS_TTL_MS = 10 * 60 * 1000 // 10 minutes: listings change often
 const CAREERS_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours: O*NET updates quarterly
+const CLUBS_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours: the club list changes slowly
+export const CLUBS_DOWN_MESSAGE = "We couldn't load the club list from NinerEngage right now. Please try again later."
 // 30 searches per minute per client: plenty for a person, stops a script from draining our quota.
 const SEARCH_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 }
 
@@ -73,6 +78,11 @@ export function createApp(config: AppConfig = {}) {
   const fetchImpl = config.fetchImpl ?? fetch
   const jobsCache = new TtlCache<JobSearchResponse>(JOBS_TTL_MS, 200, config.now)
   const careersCache = new TtlCache<CareerSearchResponse>(CAREERS_TTL_MS, 200, config.now)
+  const clubsCache = new TtlCache<ClubsResponse>(CLUBS_TTL_MS, 1, config.now)
+  // The last list we got, kept even after the cache expires, in case NinerEngage is down later.
+  let lastClubs: ClubsResponse | null = null
+  // If several people open Get Involved at once, they share one trip to NinerEngage.
+  let clubsRequest: Promise<ClubsResponse> | null = null
 
   const app = express()
   app.disable('x-powered-by')
@@ -184,6 +194,26 @@ export function createApp(config: AppConfig = {}) {
     const result = await searchOnet(keyword, { apiKey, fetchImpl })
     careersCache.set(key, result)
     res.set('X-Cache', 'MISS').json(result)
+  })
+
+  // ---- Clubs (NinerEngage) ----
+
+  app.get('/api/clubs', async (_req, res) => {
+    const cached = clubsCache.get('all')
+    if (cached) return void res.set('X-Cache', 'HIT').json(cached)
+    try {
+      clubsRequest ??= fetchAllClubs(fetchImpl).then((clubs) => ({ clubs, fetchedAt: new Date(config.now?.() ?? Date.now()).toISOString() }))
+      const result = await clubsRequest
+      clubsCache.set('all', result)
+      lastClubs = result
+      res.set('X-Cache', 'MISS').json(result)
+    } catch {
+      // NinerEngage is down or changed: an older list is better than nothing.
+      if (lastClubs) return void res.set('X-Cache', 'STALE').json(lastClubs)
+      res.status(503).json({ error: { code: 'upstream', message: CLUBS_DOWN_MESSAGE } } satisfies ApiErrorBody)
+    } finally {
+      clubsRequest = null
+    }
   })
 
   // Any other /api address

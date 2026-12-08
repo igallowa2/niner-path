@@ -111,6 +111,7 @@ export function createSampleState(today: string, skills: string[], now = new Dat
   const day = (n: number) => addDays(today, n)
   return {
     usingSampleData: true,
+    clubInterests: [],
     degree: {
       // Real course codes from the Economics, Business Concentration program in our catalog data.
       completedCourses: [
