@@ -1,7 +1,8 @@
 import { GRADE_OPTIONS } from '../lib/catalog/completedCourses'
 import { useCompletedCourses, useDegreeProgram } from '../store/hooks'
 import { requirementDetail } from '../lib/catalog/display'
-import { getDegreeProgress } from '../lib/catalog/progress'
+import { calculateGpa } from '../lib/catalog/gpa'
+import { getDegreeProgress, isPassing } from '../lib/catalog/progress'
 import type { LetterGrade } from '../lib/catalog/types'
 import { CoursePicker } from './degree/CoursePicker'
 import { AdvisorNote, DegreeError, DegreeLoading, StatusBadge } from './degree/DegreeParts'
@@ -34,6 +35,9 @@ export function MyDegree() {
   const { program, catalog, majors } = data
   const progress = getDegreeProgress(courses, program, catalog)
   const title = (code: string) => catalog[code]?.title ?? ''
+  const gpa = calculateGpa(courses, catalog)
+  // Skill tags for courses that give the student skills: completed and passing (no grade counts as passing).
+  const skillsFor = (c: (typeof courses)[number]) => (c.status === 'completed' && isPassing(c.grade) ? (catalog[c.code]?.skills ?? []) : [])
 
   return (
     <section className="degree-page">
@@ -81,6 +85,26 @@ export function MyDegree() {
         </p>
       </article>
 
+      <article className="degree-card degree-gpa" aria-labelledby="degree-gpa-title">
+        <div className="degree-card-header">
+          <div>
+            <p className="eyebrow">Grades</p>
+            <h2 id="degree-gpa-title">Estimated GPA</h2>
+          </div>
+          <span className="degree-percent">{gpa.gpa === null ? '--' : gpa.gpa.toFixed(2)}</span>
+        </div>
+        <p className="muted small">
+          {gpa.gpa === null
+            ? 'Add letter grades (A-F) to your completed courses to see an estimate.'
+            : `From ${gpa.courses} graded ${gpa.courses === 1 ? 'course' : 'courses'} (${gpa.credits} credits).`}
+        </p>
+        <p className="muted small">
+          An estimate on UNC Charlotte's A-F scale (A=4, B=3, C=2, D=1, F=0). P, S, U, W, I and blank grades don't count.
+          For a repeated course only the latest attempt counts, but UNC Charlotte's grade replacement rules have limits,
+          so your official GPA may differ.
+        </p>
+      </article>
+
       <section className="degree-block" aria-labelledby="my-courses-title">
         <h2 id="my-courses-title">My courses</h2>
         <CoursePicker catalog={catalog} taken={courses.map((c) => c.code)} onAdd={add} />
@@ -108,6 +132,11 @@ export function MyDegree() {
                   {GRADE_OPTIONS.map((g) => <option key={g}>{g}</option>)}
                 </select>
                 <button type="button" className="link-btn" onClick={() => remove(c.code)} aria-label={`Remove ${c.code}`}>Remove</button>
+                {skillsFor(c).length > 0 && (
+                  <ul className="skill-chips" aria-label={`Skills from ${c.code}`}>
+                    {skillsFor(c).map((s) => <li key={s}>{s}</li>)}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { CoursePlanner } from './CoursePlanner'
 import { Dashboard } from './Dashboard'
 import { MyDegree } from './MyDegree'
+import { SkillBuilder } from './pages/SkillBuilder'
 import { ADVISOR_NOTE } from './degree/DegreeParts'
 import { clearCatalogCache, PROGRAM_KEY } from '../lib/catalog/data'
 import { COMPLETED_COURSES_KEY } from '../lib/catalog/completedCourses'
@@ -100,6 +101,33 @@ describe('My Degree', () => {
     expect(localStorage.getItem(PROGRAM_KEY)).toBe('Finance, Finance Concentration, B.S.B.A.')
   })
 
+  it('shows the skills each passed course gives, and an estimated GPA', async () => {
+    localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify([
+      { code: 'ECON 3112', status: 'completed', grade: 'A' },
+      { code: 'ECON 3125', status: 'completed', grade: 'C' },
+      { code: 'ECON 3500', status: 'completed', grade: 'P' },
+    ]))
+    renderWithStore(<MyDegree />)
+    const gpaCard = within(await screen.findByRole('article', { name: 'Estimated GPA' }))
+    expect(gpaCard.getByText('3.00')).toBeInTheDocument() // (4*3 + 2*3) / 6; the P doesn't count
+    expect(gpaCard.getByText('From 2 graded courses (6 credits).')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Skills from ECON 3112' })).getByText('Economic Analysis')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Skills from ECON 3125' })).getByText('Statistics')).toBeInTheDocument()
+
+    // An F: no skills from that course, and the GPA updates.
+    await userEvent.setup().selectOptions(screen.getByLabelText('Grade for ECON 3125'), 'F')
+    expect(screen.queryByRole('list', { name: 'Skills from ECON 3125' })).not.toBeInTheDocument()
+    expect(gpaCard.getByText('2.00')).toBeInTheDocument()
+  })
+
+  it('asks for grades before showing a GPA', async () => {
+    localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify([{ code: 'ECON 3112', status: 'completed' }]))
+    renderWithStore(<MyDegree />)
+    const gpaCard = within(await screen.findByRole('article', { name: 'Estimated GPA' }))
+    expect(gpaCard.getByText('--')).toBeInTheDocument()
+    expect(gpaCard.getByText(/Add letter grades/)).toBeInTheDocument()
+  })
+
   it('shows a clear error with Try again when the server is down', async () => {
     serverUp = false
     renderWithStore(<MyDegree />)
@@ -107,6 +135,31 @@ describe('My Degree', () => {
     serverUp = true
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { name: 'Major Courses' })).toBeInTheDocument()
+  })
+})
+
+describe('Skill Builder', () => {
+  it('shows skills from passed courses apart from manual ones, and hides targets they cover', async () => {
+    localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify([
+      { code: 'ECON 3112', status: 'completed', grade: 'B' },
+      { code: 'ECON 3125', status: 'completed' },
+    ]))
+    renderWithStore(<SkillBuilder />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('textbox', { name: 'New skill to build' }), 'SQL{Enter}')
+
+    const fromCourses = within(await screen.findByRole('list', { name: 'Skills from your courses' }))
+    expect(fromCourses.getByText('Economic Analysis')).toBeInTheDocument()
+    expect(fromCourses.getByText('From ECON 3112')).toBeInTheDocument()
+    expect(fromCourses.getByText('From ECON 3125')).toBeInTheDocument()
+    expect(screen.getByText(/To remove one, remove the course or mark it in progress/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My Degree' })).toHaveAttribute('href', '#/degree')
+
+    // Statistics comes from ECON 3125, so it isn't added to "Skills to build".
+    await user.type(screen.getByRole('textbox', { name: 'New skill to build' }), 'statistics{Enter}')
+    expect(screen.getByRole('status')).toHaveTextContent('You already have Statistics.')
+    expect(screen.getByText('1 on your list')).toBeInTheDocument()
+    expect(screen.getByText('SQL')).toBeInTheDocument()
   })
 })
 

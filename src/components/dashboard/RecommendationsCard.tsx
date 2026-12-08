@@ -1,10 +1,10 @@
 import { useStore } from '../../store/hooks'
-import { getRecommendations } from '../../store/selectors'
+import { catalogOf, getRecommendations } from '../../store/selectors'
 import { CardTitle, EmptyState } from './parts'
 
 export function RecommendationsCard() {
-  const { state, now } = useStore()
-  const { skill, event, club } = getRecommendations(state, now)
+  const { state, now, degreeProgram } = useStore()
+  const { skill, event, club } = getRecommendations(state, now, catalogOf(degreeProgram.data))
   const rows = [
     skill && { kind: 'Skill', title: skill.name, reason: skill.reason, href: '#/skills' },
     event && { kind: 'Event', title: event.event.title, reason: event.reason, href: '#/events' },

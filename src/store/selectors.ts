@@ -4,7 +4,7 @@
  * badge, and the other pages always agree.
  */
 import type { DegreeData } from '../lib/catalog/data'
-import { getDegreeProgress as degreeProgressFromCatalog } from '../lib/catalog/progress'
+import { bestRecords, getDegreeProgress as degreeProgressFromCatalog, isPassing, type CourseIndex } from '../lib/catalog/progress'
 import type { EventCategory } from '../../shared/events'
 import { daysUntil, nextSemester, shortDate, shortTime } from '../lib/date'
 import { campusClock24, campusDay, daysBetween, eventTimeLabel, notOver } from '../lib/eventTime'
@@ -27,6 +27,54 @@ export function getDegreeProgress(state: StoreState, degree: DegreeData): Degree
   if (degree.status !== 'ready') return null
   const p = degreeProgressFromCatalog(state.degree.completedCourses, degree.program, degree.catalog)
   return { completedCredits: p.completedCredits, inProgressCredits: p.inProgressCredits, requiredCredits: p.totalCredits, percent: p.percent }
+}
+
+/** The loaded course catalog, or an empty one while it's loading or failed. */
+export function catalogOf(degree: DegreeData): CourseIndex {
+  return degree.status === 'ready' ? degree.catalog : {}
+}
+
+// ---------- Skills ----------
+
+export interface CourseSkill {
+  skill: string
+  /** Course codes the skill comes from, e.g. ["ECON 2101", "ECON 3112"]. */
+  courses: string[]
+}
+
+/**
+ * Skills from the student's completed, passing courses (no grade entered counts as passing).
+ * Worked out each time instead of saved, so removing a course or marking it in progress
+ * takes its skills away. Sorted by skill name.
+ */
+export function skillsFromCourses(state: StoreState, catalog: CourseIndex): CourseSkill[] {
+  const bySkill = new Map<string, string[]>()
+  for (const record of bestRecords(state.degree.completedCourses).values()) {
+    if (record.status !== 'completed' || !isPassing(record.grade)) continue
+    for (const skill of catalog[record.code]?.skills ?? []) {
+      const codes = bySkill.get(skill) ?? []
+      if (!codes.includes(record.code)) codes.push(record.code)
+      bySkill.set(skill, codes)
+    }
+  }
+  return [...bySkill]
+    .map(([skill, courses]) => ({ skill, courses: courses.sort() }))
+    .sort((a, b) => a.skill.localeCompare(b.skill))
+}
+
+/** Every skill the student has: the ones they added, then the ones from courses (no repeats, any case). */
+export function allSkillsHave(state: StoreState, catalog: CourseIndex): string[] {
+  const all: string[] = []
+  for (const skill of [...state.skills.has, ...skillsFromCourses(state, catalog).map((s) => s.skill)]) {
+    if (!all.some((h) => same(h, skill))) all.push(skill)
+  }
+  return all
+}
+
+/** Skills on the "to build" list that the student doesn't have yet (from either source). */
+export function getSkillsToBuild(state: StoreState, catalog: CourseIndex): string[] {
+  const have = allSkillsHave(state, catalog)
+  return state.skills.target.filter((t) => !have.some((h) => same(h, t)))
 }
 
 /** The semester to plan next ("Spring 2027") and the courses planned for it. */
@@ -324,12 +372,15 @@ export interface Recommendations {
   club: { club: Club; reason: string } | null
 }
 
-/** One skill, one event, and one club picked from the student's goal, clubs, interests, and saved jobs. */
-export function getRecommendations(state: StoreState, now = new Date()): Recommendations {
-  const { profile, skills, involvement } = state
+/**
+ * One skill, one event, and one club picked from the student's goal, clubs, interests, and saved jobs.
+ * Pass the course catalog so skills from completed courses count as skills the student has.
+ */
+export function getRecommendations(state: StoreState, now = new Date(), catalog: CourseIndex = {}): Recommendations {
+  const { profile, involvement } = state
   const goal = profile.targetRole
 
-  const skillName = skills.target.find((t) => !skills.has.some((h) => same(h, t)))
+  const skillName = getSkillsToBuild(state, catalog)[0]
   const skill = skillName
     ? { name: skillName, reason: goal ? `Builds toward ${goal} roles` : 'On your list of skills to build' }
     : null

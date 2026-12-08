@@ -53,7 +53,7 @@ export function creditsOf(code: string, catalog: CourseIndex): number {
 }
 
 /** One record per course: a passing completed attempt beats in-progress, and the best grade wins. */
-function bestRecords(completed: CompletedCourse[]): Map<string, CompletedCourse> {
+export function bestRecords(completed: CompletedCourse[]): Map<string, CompletedCourse> {
   const best = new Map<string, CompletedCourse>()
   const score = (r: CompletedCourse) =>
     r.status === 'completed' ? (isPassing(r.grade) ? 10 + (r.grade ? GRADE_RANK[r.grade] : 4) : 0) : 5

@@ -8,7 +8,10 @@ import { finishOnboardingForTest } from '../test/profile'
 import type { Application } from '../types'
 import { createSampleState, sampleApplications } from './mockData'
 import { reducer } from './reducer'
+import type { CourseIndex } from '../lib/catalog/progress'
+import type { Course } from '../lib/catalog/types'
 import {
+  allSkillsHave,
   boardCardDate,
   eventReason,
   getFeaturedEvents,
@@ -18,7 +21,9 @@ import {
   getNeedsAttentionCount,
   getRecommendations,
   getUpcomingDeadlines,
+  getSkillsToBuild,
   keyDateLabel,
+  skillsFromCourses,
 } from './selectors'
 import type { StoreState } from './types'
 
@@ -38,6 +43,67 @@ function sampleState(): StoreState {
     goingEventIds: ['campus-fair', 'engage-econ'],
   }
 }
+
+const catalogCourse = (code: string, skills: string[]): Course => ({
+  code, subject: code.split(' ')[0], number: code.split(' ')[1], title: code, credits: 3, creditsMax: 3, description: '',
+  prerequisitesRaw: '', corequisitesRaw: '', prerequisites: null, corequisites: null, prereqStatus: 'none',
+  prereqReviewReasons: [], skills, sourceUrl: '',
+})
+const SKILL_CATALOG: CourseIndex = {
+  'ECON 2101': catalogCourse('ECON 2101', ['Economic Analysis', 'Communication']),
+  'ECON 3112': catalogCourse('ECON 3112', ['Economic Analysis']),
+  'ECON 3125': catalogCourse('ECON 3125', ['Statistics']),
+  'FINN 3120': catalogCourse('FINN 3120', ['Finance']),
+  'MATH 1120': catalogCourse('MATH 1120', ['Mathematics']),
+}
+
+describe('skills from courses', () => {
+  const withCourses = (completedCourses: StoreState['degree']['completedCourses'], has = ['Excel', 'communication'], target = ['SQL', 'Finance', 'Statistics']): StoreState => ({
+    ...sampleState(),
+    degree: { completedCourses },
+    skills: { has, target },
+  })
+  const state = withCourses([
+    { code: 'ECON 2101', status: 'completed', grade: 'B' },
+    { code: 'ECON 3112', status: 'completed' }, // no grade counts as passing
+    { code: 'ECON 3125', status: 'in-progress' }, // not done yet
+    { code: 'FINN 3120', status: 'completed', grade: 'F' }, // not passing
+    { code: 'MATH 1120', status: 'completed', grade: 'W' }, // withdrew
+  ])
+
+  it('lists skills from completed, passing courses with the courses they come from', () => {
+    expect(skillsFromCourses(state, SKILL_CATALOG)).toEqual([
+      { skill: 'Communication', courses: ['ECON 2101'] },
+      { skill: 'Economic Analysis', courses: ['ECON 2101', 'ECON 3112'] },
+    ])
+    expect(skillsFromCourses(state, {})).toEqual([]) // catalog not loaded yet
+  })
+
+  it('uses the best attempt of a repeated course', () => {
+    const retaken = withCourses([
+      { code: 'FINN 3120', status: 'completed', grade: 'F' },
+      { code: 'finn 3120', status: 'completed', grade: 'B' },
+    ])
+    expect(skillsFromCourses(retaken, SKILL_CATALOG)).toEqual([{ skill: 'Finance', courses: ['FINN 3120'] }])
+  })
+
+  it('adds course skills to manual skills without repeats, ignoring case', () => {
+    expect(allSkillsHave(state, SKILL_CATALOG)).toEqual(['Excel', 'communication', 'Economic Analysis'])
+  })
+
+  it('drops course skills when the course is removed or marked in progress, without touching saved skills', () => {
+    const removed = withCourses([{ code: 'ECON 2101', status: 'in-progress' }])
+    expect(allSkillsHave(removed, SKILL_CATALOG)).toEqual(['Excel', 'communication'])
+    expect(removed.skills.has).toEqual(['Excel', 'communication'])
+  })
+
+  it('hides skills to build that a course already covers, and skips them in recommendations', () => {
+    const passedStats = withCourses([{ code: 'ECON 3125', status: 'completed', grade: 'A' }], ['Excel'], ['Statistics', 'SQL'])
+    expect(getSkillsToBuild(passedStats, SKILL_CATALOG)).toEqual(['SQL'])
+    expect(getRecommendations(passedStats, NOW, SKILL_CATALOG).skill?.name).toBe('SQL')
+    expect(getRecommendations(passedStats, NOW).skill?.name).toBe('Statistics') // catalog not loaded yet
+  })
+})
 
 describe('selectors', () => {
   it('labels each key date the way the board shows it', () => {

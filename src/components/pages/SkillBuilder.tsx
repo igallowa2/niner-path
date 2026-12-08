@@ -1,17 +1,32 @@
 import { useState, type FormEvent } from 'react'
 import { useStore } from '../../store/hooks'
+import { allSkillsHave, catalogOf, getSkillsToBuild, skillsFromCourses } from '../../store/selectors'
 import { CardTitle, EmptyState } from '../dashboard/parts'
 import '../dashboard/dashboard.css'
 
-/** A simple list of the skills the student has and wants. More to come. */
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** The skills the student has (added by hand or from completed courses) and the ones they want. */
 export function SkillBuilder() {
-  const { state, dispatch } = useStore()
-  const { has, target } = state.skills
+  const { state, dispatch, degreeProgram } = useStore()
+  const catalog = catalogOf(degreeProgram.data)
+  const manual = state.skills.has
+  // Course skills the student didn't also add by hand.
+  const fromCourses = skillsFromCourses(state, catalog).filter((c) => !manual.some((m) => same(m, c.skill)))
+  const target = getSkillsToBuild(state, catalog)
   const [newSkill, setNewSkill] = useState('')
+  const [note, setNote] = useState('')
 
   function addTarget(e: FormEvent) {
     e.preventDefault()
-    dispatch({ type: 'skills/addTarget', skill: newSkill })
+    const skill = newSkill.trim()
+    const owned = allSkillsHave(state, catalog).find((h) => same(h, skill))
+    if (owned) {
+      setNote(`You already have ${owned}.`)
+    } else {
+      dispatch({ type: 'skills/addTarget', skill })
+      setNote('')
+    }
     setNewSkill('')
   }
 
@@ -46,14 +61,34 @@ export function SkillBuilder() {
             <input aria-label="New skill to build" placeholder="e.g. SQL" value={newSkill} onChange={(e) => setNewSkill(e.target.value)} />
             <button type="submit" className="np-button primary" disabled={!newSkill.trim()}>Add</button>
           </form>
+          {note && <p className="card-note" role="status">{note}</p>}
         </section>
 
         <section className="dash-card" aria-labelledby="have-skills-title">
-          <CardTitle id="have-skills-title" title="Skills you have" subtitle="From your profile and the skills you've marked" />
-          {has.length === 0 ? (
+          <CardTitle id="have-skills-title" title="Skills you have" subtitle="From your profile, the skills you've marked, and your completed courses" />
+          {manual.length === 0 && fromCourses.length === 0 ? (
             <EmptyState text="Add your skills to your profile so Niner Path can match you to jobs." action="Edit my profile" href="#/onboarding" />
           ) : (
-            <ul className="chip-row">{has.map((s) => <li key={s}>{s}</li>)}</ul>
+            <>
+              {manual.length > 0 && <ul className="chip-row" aria-label="Skills you added">{manual.map((s) => <li key={s}>{s}</li>)}</ul>}
+              {fromCourses.length > 0 && (
+                <div className="course-skills">
+                  <h3 className="course-skills-title">From your courses</h3>
+                  <ul className="course-skill-list" aria-label="Skills from your courses">
+                    {fromCourses.map(({ skill, courses }) => (
+                      <li key={skill}>
+                        <span className="course-skill-tag">{skill}</span>
+                        <span className="course-skill-from">From {courses.join(', ')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="card-note">
+                    These come from the courses you've passed. To remove one, remove the course or mark it in progress
+                    on <a href="#/degree">My Degree</a>.
+                  </p>
+                </div>
+              )}
+            </>
           )}
         </section>
       </div>
