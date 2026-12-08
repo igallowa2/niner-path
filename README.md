@@ -33,7 +33,7 @@ npm install
    - O*NET Web Services: https://services.onetcenter.org/developer/signup (gives an **API key**)
 4. Open `.env` and replace the `your-...` placeholders. Save the file.
 
-`.env` is in `.gitignore`: **never commit it**. Keys are only read by the server. They do not start with `VITE_`, so they are never sent to the browser. Without keys the app still runs; the search pages show "isn't set up yet."
+`.env` is in `.gitignore`: **never commit it**. Read our [API key rule](docs/api-keys.md) before you add any keys. Keys are only read by the server. They do not start with `VITE_`, so they are never sent to the browser. Without keys the app still runs; the search pages show "isn't set up yet."
 
 ## Run the app locally
 
