@@ -3,8 +3,10 @@ import { CareerExplorer } from './components/CareerExplorer'
 import { Dashboard } from './components/Dashboard'
 import { JobSearch } from './components/JobSearch'
 import { JobTracker } from './components/JobTracker'
+import { LoginPage } from './components/LoginPage'
 import { CoursePlanner } from './components/CoursePlanner'
 import { MyDegree } from './components/MyDegree'
+import { getCurrentUser, logOut, type AuthUser } from './lib/auth'
 import { toJobKeyword } from './lib/jobs'
 
 const NAV = [
@@ -30,6 +32,22 @@ export default function App() {
   const [route, setRoute] = useState(() => window.location.hash || '#/dashboard')
   // A career picked on Explore Careers. `n` changes on every pick so Find Jobs starts a fresh search.
   const [jobSearch, setJobSearch] = useState({ what: '', auto: false, n: 0 })
+  // undefined = still checking, null = logged out (issue #27)
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined)
+
+  useEffect(() => {
+    let ignore = false
+    getCurrentUser().then((u) => { if (!ignore) setUser(u) })
+    return () => { ignore = true }
+  }, [])
+
+  async function handleLogOut() {
+    try {
+      await logOut()
+    } finally {
+      setUser(null) // show the logged-out view even if the server couldn't be reached
+    }
+  }
 
   useEffect(() => {
     function handleHashChange() {
@@ -48,7 +66,11 @@ export default function App() {
   let page
   if (route === '#/degree') page = <MyDegree />
   else if (route === '#/planner') page = <CoursePlanner />
-  else if (route === '#/jobs') page = <JobTracker />
+  else if (route === '#/jobs') {
+    if (user === undefined) page = <p className="muted" role="status">Checking your login…</p>
+    else if (user) page = <JobTracker />
+    else page = <LoginPage onLoggedIn={setUser} />
+  }
   else if (route === '#/find-jobs') page = <JobSearch key={jobSearch.n} initialWhat={jobSearch.what} autoSearch={jobSearch.auto} />
   else if (route === '#/careers') page = <CareerExplorer onFindJobs={findJobsFor} />
   else page = <Dashboard />
@@ -74,6 +96,12 @@ export default function App() {
             </Fragment>
           ))}
         </nav>
+        {user && (
+          <div className="sidebar-account">
+            <p className="account-email">Logged in as {user.email}</p>
+            <button type="button" className="btn ghost small-btn" onClick={handleLogOut}>Log out</button>
+          </div>
+        )}
       </aside>
       <main className="content">
         {page}

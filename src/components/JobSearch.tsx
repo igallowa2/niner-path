@@ -27,6 +27,7 @@ import {
 } from '../lib/findJobs'
 import { isAlreadyTracked, jobToApplication, opportunityToApplication } from '../lib/jobs'
 import { getProfile, profileSummary } from '../lib/profile'
+import { isLoggedOutError } from '../lib/auth'
 import { appendApplication, loadApplications } from '../lib/storage'
 import type { Application, ApplicationInput } from '../types'
 import { AppHeader } from './AppHeader'
@@ -154,6 +155,10 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
       setTracked((t) => [created, ...t])
       setNotice({ kind: 'success', text: 'Saved to Job Tracker' })
     } catch (err) {
+      if (isLoggedOutError(err)) {
+        setNotice({ kind: 'error', text: 'Log in to save jobs to your tracker. Open the Job Tracker page to log in.' })
+        return
+      }
       setNotice({ kind: 'error', text: `Couldn't save "${input.role}" to your tracker. ${err instanceof Error ? err.message : ''}`.trim() })
     } finally {
       pendingSaves.current.delete(jobId)

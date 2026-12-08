@@ -58,3 +58,9 @@ export type ApiErrorCode =
 export interface ApiErrorBody {
   error: { code: ApiErrorCode; message: string }
 }
+
+/** The logged-in student, as the server reports it (GET /api/auth/me). Never includes the password hash. */
+export interface AuthUser {
+  id: string
+  email: string
+}

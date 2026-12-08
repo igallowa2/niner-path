@@ -14,16 +14,19 @@ export const SERVER_DOWN_MESSAGE =
 /** Thrown when a request fails. fieldErrors is set when specific form fields are the problem. */
 export class ApiRequestError extends Error {
   fieldErrors?: FormErrors
+  /** The HTTP status, when the server replied (for example 401 = not logged in). */
+  status?: number
 
-  constructor(message: string, fieldErrors?: FormErrors) {
+  constructor(message: string, fieldErrors?: FormErrors, status?: number) {
     super(message)
     this.name = 'ApiRequestError'
     this.fieldErrors = fieldErrors
+    this.status = status
   }
 }
 
 /** Sends one request and returns the JSON reply. Turns every kind of failure into an ApiRequestError. */
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, {
@@ -42,17 +45,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   throw toApiError(res.status, body)
 }
 
-/** The server replies { errors: {field: message} } for bad input and { error: message } otherwise. */
+/**
+ * The server replies { errors: {field: message} } for bad input and { error: message } otherwise.
+ * The rate limiter replies { error: { code, message } }.
+ */
 function toApiError(status: number, body: unknown): ApiRequestError {
   const b = (body ?? {}) as { error?: unknown; errors?: unknown }
   if (b.errors && typeof b.errors === 'object') {
     const fieldErrors = b.errors as FormErrors
-    return new ApiRequestError(Object.values(fieldErrors).join(' '), fieldErrors)
+    return new ApiRequestError(Object.values(fieldErrors).join(' '), fieldErrors, status)
   }
-  if (typeof b.error === 'string') return new ApiRequestError(b.error)
+  if (typeof b.error === 'string') return new ApiRequestError(b.error, undefined, status)
+  const nested = (b.error as { message?: unknown } | undefined)?.message
+  if (typeof nested === 'string') return new ApiRequestError(nested, undefined, status)
   // No readable JSON: usually the Vite proxy reporting that the API server is not running.
   if (body === undefined) return new ApiRequestError(SERVER_DOWN_MESSAGE)
-  return new ApiRequestError(`The request failed (error ${status}). Please try again.`)
+  return new ApiRequestError(`The request failed (error ${status}). Please try again.`, undefined, status)
 }
 
 /** All saved applications, newest first. */

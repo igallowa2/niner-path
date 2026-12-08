@@ -14,6 +14,7 @@ export class ValidationError extends Error {
   }
 }
 
+/** Also used when the application belongs to another user, so the reply is the same 404 either way. */
 export class NotFoundError extends Error {
   constructor(id: string) {
     super(`Application ${id} was not found`)
@@ -69,14 +70,16 @@ export function toApplicationInput(body: unknown): ApplicationInput {
 
 const withTimeline = { timeline: { orderBy: { id: 'asc' as const } } }
 
-/** All applications, newest first. */
-export async function listApplications(): Promise<Application[]> {
-  const rows = await prisma.jobApplication.findMany({ include: withTimeline, orderBy: { createdAt: 'desc' } })
+// Every function takes the logged-in user's id and only reads or changes that user's applications.
+
+/** The user's applications, newest first. */
+export async function listApplications(userId: string): Promise<Application[]> {
+  const rows = await prisma.jobApplication.findMany({ where: { userId }, include: withTimeline, orderBy: { createdAt: 'desc' } })
   return rows.map(toApplication)
 }
 
 /** Saves a new application and its first timeline entry. Throws ValidationError on bad input. */
-export async function createApplication(input: ApplicationInput): Promise<Application> {
+export async function createApplication(userId: string, input: ApplicationInput): Promise<Application> {
   const errors: ValidationError['errors'] = validateApplication(input)
   if (!isStatus(input.status)) errors.status = 'Status must be one of: ' + STATUSES.join(', ')
   if (!isJobType(input.jobType)) errors.jobType = 'Job type must be one of: ' + JOB_TYPES.join(', ')
@@ -84,6 +87,7 @@ export async function createApplication(input: ApplicationInput): Promise<Applic
 
   const row = await prisma.jobApplication.create({
     data: {
+      userId,
       company: input.company.trim(),
       role: input.role.trim(),
       location: input.location.trim(),
@@ -100,16 +104,16 @@ export async function createApplication(input: ApplicationInput): Promise<Applic
 }
 
 /** Deletes an application. Its timeline rows are removed too (ON DELETE CASCADE in the migration). */
-export async function deleteApplication(id: string): Promise<void> {
-  const { count } = await prisma.jobApplication.deleteMany({ where: { id } })
+export async function deleteApplication(userId: string, id: string): Promise<void> {
+  const { count } = await prisma.jobApplication.deleteMany({ where: { id, userId } })
   if (count === 0) throw new NotFoundError(id)
 }
 
 /** Changes an application's status and records the change in its timeline. */
-export async function updateApplicationStatus(id: string, status: unknown): Promise<Application> {
+export async function updateApplicationStatus(userId: string, id: string, status: unknown): Promise<Application> {
   if (!isStatus(status)) throw new ValidationError({ status: 'Status must be one of: ' + STATUSES.join(', ') })
 
-  const existing = await prisma.jobApplication.findUnique({ where: { id }, include: withTimeline })
+  const existing = await prisma.jobApplication.findFirst({ where: { id, userId }, include: withTimeline })
   if (!existing) throw new NotFoundError(id)
   if (existing.status === status) return toApplication(existing)
 

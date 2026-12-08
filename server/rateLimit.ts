@@ -17,9 +17,13 @@ export interface RateLimitOptions {
   windowMs: number
   /** Swappable clock so tests don't have to wait. */
   now?: () => number
+  /** The message sent with a 429 reply. Defaults to the search message. */
+  message?: (retryAfterSeconds: number) => string
 }
 
-export function rateLimit({ max, windowMs, now = Date.now }: RateLimitOptions) {
+const searchMessage = (seconds: number) => `Too many searches. Please wait ${seconds} seconds and try again.`
+
+export function rateLimit({ max, windowMs, now = Date.now, message = searchMessage }: RateLimitOptions) {
   const hits = new Map<string, { count: number; resetAt: number }>()
 
   return (req: Request, res: Response, next: NextFunction) => {
@@ -45,7 +49,7 @@ export function rateLimit({ max, windowMs, now = Date.now }: RateLimitOptions) {
       const retryAfterSeconds = Math.ceil((entry.resetAt - time) / 1000)
       res.set('Retry-After', String(retryAfterSeconds))
       res.status(429).json({
-        error: { code: 'rate_limited', message: `Too many searches. Please wait ${retryAfterSeconds} seconds and try again.` },
+        error: { code: 'rate_limited', message: message(retryAfterSeconds) },
       } satisfies ApiErrorBody)
       return
     }

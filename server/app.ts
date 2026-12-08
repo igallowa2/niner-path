@@ -1,5 +1,9 @@
 /**
  * Our API server. The React app calls these routes, never Adzuna, O*NET, or the database directly:
+ *   POST   /api/auth/signup, /api/auth/login  -> AuthUser + login cookie, or 400 / 401 / 409 { error }
+ *   POST   /api/auth/logout                   -> 204, clears the login cookie
+ *   GET    /api/auth/me                       -> AuthUser, or 401 { error }
+ *   (All /api/applications routes need a login and only see the logged-in user's applications.)
  *   GET    /api/applications                  -> Application[] (newest first)
  *   POST   /api/applications                  -> 201 Application, or 400 { errors: {field: message} }
  *   PATCH  /api/applications/:id/status       -> Application, or 400 / 404 { error }
@@ -12,6 +16,7 @@
  *
  * Express 5 passes errors from async handlers to the error handler at the bottom.
  */
+import cookieParser from 'cookie-parser'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { ApiErrorBody, CareerSearchResponse, JobSearchResponse } from '../shared/api'
 import { searchAdzuna } from './adzuna'
@@ -24,6 +29,7 @@ import {
   updateApplicationStatus,
   ValidationError,
 } from './applicationRepository'
+import { AuthError, currentUser, endSession, logIn, requireUser, signUp, startSession, userIdOf } from './auth'
 import { CatalogNotFoundError, getCourse, getProgram, listColleges, listCourses, listPrograms } from './catalogRepository'
 import { TtlCache } from './cache'
 import { ApiError, isConfigured } from './errors'
@@ -41,6 +47,8 @@ export interface AppConfig {
   now?: () => number
   /** Per-client limit for the routes that spend Adzuna / O*NET quota. */
   searchRateLimit?: Pick<RateLimitOptions, 'max' | 'windowMs'>
+  /** Per-client limit for login and signup attempts. */
+  authRateLimit?: Pick<RateLimitOptions, 'max' | 'windowMs'>
 }
 
 export const MAX_QUERY_LENGTH = 100
@@ -49,6 +57,8 @@ const JOBS_TTL_MS = 10 * 60 * 1000 // 10 minutes: listings change often
 const CAREERS_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours: O*NET updates quarterly
 // 30 searches per minute per client: plenty for a person, stops a script from draining our quota.
 const SEARCH_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 }
+// 10 login/signup tries per 15 minutes per client: enough for typos, too slow for guessing passwords.
+const AUTH_RATE_LIMIT = { max: 10, windowMs: 15 * 60 * 1000 }
 
 /** Reads a text query parameter, trimmed. Throws bad_request if required and missing, or too long. */
 function readText(req: Request, name: string, label: string, required: boolean): string {
@@ -77,6 +87,7 @@ export function createApp(config: AppConfig = {}) {
   const app = express()
   app.disable('x-powered-by')
   app.use(express.json())
+  app.use(cookieParser())
 
   // Security (docs/security-analysis.md, S2): limit how fast one client can spend our API quotas.
   const searchLimiter = rateLimit({ ...SEARCH_RATE_LIMIT, ...config.searchRateLimit, now: config.now })
@@ -90,24 +101,59 @@ export function createApp(config: AppConfig = {}) {
     })
   })
 
-  // ---- Job applications (database) ----
+  // ---- Accounts (issue #27) ----
+
+  const authLimiter = rateLimit({
+    ...AUTH_RATE_LIMIT,
+    ...config.authRateLimit,
+    now: config.now,
+    message: (seconds) => `Too many login attempts. Please wait ${Math.ceil(seconds / 60)} minutes and try again.`,
+  })
+
+  app.post('/api/auth/signup', authLimiter, async (req, res) => {
+    const user = await signUp(req.body?.email, req.body?.password)
+    await startSession(res, user.id)
+    res.status(201).json(user)
+  })
+
+  app.post('/api/auth/login', authLimiter, async (req, res) => {
+    const user = await logIn(req.body?.email, req.body?.password)
+    await startSession(res, user.id)
+    res.json(user)
+  })
+
+  app.post('/api/auth/logout', async (req, res) => {
+    await endSession(req, res)
+    res.status(204).end()
+  })
+
+  app.get('/api/auth/me', async (req, res) => {
+    const user = await currentUser(req)
+    if (!user) return void res.status(401).json({ error: 'Not logged in.' })
+    res.json(user)
+  })
+
+  // ---- Job applications (database), only the logged-in user's own ----
+
+  app.use('/api/applications', requireUser)
 
   app.get('/api/applications', async (_req, res) => {
-    res.json(await listApplications())
+    res.json(await listApplications(userIdOf(res)))
   })
 
   app.post('/api/applications', async (req, res) => {
-    const created = await createApplication(toApplicationInput(req.body))
+    const created = await createApplication(userIdOf(res), toApplicationInput(req.body))
     res.status(201).json(created)
   })
 
+  // 404 if the id does not exist OR belongs to someone else (the same reply, so ids can't be probed).
   app.patch('/api/applications/:id/status', async (req, res) => {
-    res.json(await updateApplicationStatus(req.params.id, req.body?.status))
+    res.json(await updateApplicationStatus(userIdOf(res), req.params.id, req.body?.status))
   })
 
-  // 204 No Content = deleted. 404 if the id does not exist.
+  // 204 No Content = deleted. 404 if the id does not exist or belongs to someone else.
   app.delete('/api/applications/:id', async (req, res) => {
-    await deleteApplication(req.params.id)
+    await deleteApplication(userIdOf(res), req.params.id)
     res.status(204).end()
   })
 
@@ -197,14 +243,15 @@ export function createApp(config: AppConfig = {}) {
     if (err instanceof ValidationError) return void res.status(400).json({ errors: err.errors })
     if (err instanceof NotFoundError || err instanceof CatalogNotFoundError) return void res.status(404).json({ error: err.message })
     if (err instanceof SyntaxError) return void res.status(400).json({ error: 'Request body must be valid JSON.' })
+    if (err instanceof AuthError) return void res.status(err.status).json({ error: err.message })
     if (err instanceof ApiError) {
       res.status(err.status).json({ error: { code: err.code, message: err.message } } satisfies ApiErrorBody)
       return
     }
     // Unexpected bug: log a short note (never the request URL, which could contain keys).
     console.error('Unexpected server error:', err instanceof Error ? err.name : typeof err)
-    // The app's own data routes (applications, catalog) reply { error: "message" }.
-    if (/^\/api\/(applications|colleges|programs|courses)/.test(req.path)) {
+    // The app's own routes (accounts, applications, catalog) reply { error: "message" }.
+    if (/^\/api\/(auth|applications|colleges|programs|courses)/.test(req.path)) {
       res.status(500).json({ error: 'Something went wrong on the server.' })
       return
     }

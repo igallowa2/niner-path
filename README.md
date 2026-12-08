@@ -59,7 +59,11 @@ API routes (our server):
 
 | Route | What it does |
 |-------|--------------|
-| `GET /api/applications` | All tracked applications (from the database) |
+| `POST /api/auth/signup` | Create an account and log in |
+| `POST /api/auth/login` | Log in (sets the login cookie) |
+| `POST /api/auth/logout` | Log out (ends the session, clears the cookie) |
+| `GET /api/auth/me` | Who is logged in |
+| `GET /api/applications` | The logged-in user's applications (from the database) |
 | `POST /api/applications` | Add an application |
 | `PATCH /api/applications/:id/status` | Change an application's status |
 | `DELETE /api/applications/:id` | Delete an application |
@@ -83,6 +87,23 @@ What it does:
 - **See your applications.** Each card shows company, role, location, job type, industry, deadline, and a colored status badge. If there are none, an empty message appears.
 - **Change status.** Use the dropdown on any card (Saved, Applied, Interviewing, Offer, Rejected). The badge and the "last change" date update right away.
 - **Database persistence.** Applications are stored in the local SQLite database through the Express API and Prisma. Application data remains available after refreshing the page. The database can be populated with three sample applications using the Prisma seed script.
+
+## User accounts (issue #27)
+
+The Job Tracker now belongs to each student: you have to log in to see it, and you only ever see your own applications.
+
+- **Log in or create an account** on the Job Tracker page. Passwords need at least 8 characters. **Log out** is at the bottom of the sidebar.
+- **Demo account** (local only): after `npm run db:seed`, log in as `demo@niner-path.test` with password `niner-path-demo` to see the three sample applications. This password is public, so never run the seed on a real server.
+- **How it stays safe:**
+  - Passwords are hashed with bcrypt (`bcryptjs`), so the database never stores the real password.
+  - Logging in sets an `httpOnly` cookie (page scripts can't read it, and other sites can't send it with their requests). The database stores only a hash of the cookie's token.
+  - Nothing about the login is kept in localStorage.
+  - Every `/api/applications` route needs a login and only reads or changes the logged-in user's own applications. Someone else's application gets the same `404` as one that doesn't exist.
+  - Login and signup are limited to 10 tries per 15 minutes per computer.
+- **After pulling this change,** run `npm install`, `npm run db:migrate`, and `npm run db:seed`. Applications created before accounts existed have no owner, so they stay hidden. The seed replaces them with the demo account's samples.
+- **Not built yet:** password reset, email verification, and deleting an account. The header profile (`src/lib/profile.ts`) and My Degree courses aren't tied to the account yet.
+
+Code: `server/auth.ts` (passwords and sessions), `server/app.ts` (routes), `src/components/LoginPage.tsx`, `src/lib/auth.ts`. Tests: `server/auth.test.ts` and `src/components/LoginPage.test.tsx`.
 
 Design reference: [Figma prototype](https://www.figma.com/make/mP7NjRr3GMpWn9unnK4zFH/Onboarding-User-Flow) (Job Tracker page).
 

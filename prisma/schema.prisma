@@ -1,4 +1,4 @@
-// Niner Path data model (Sprint 2).
+// Niner Path data model (Sprint 2; user accounts added in Sprint 3, issue #27).
 // SQLite does not support enums in Prisma, so status and jobType are stored as text
 // and checked against STATUSES / JOB_TYPES (src/types.ts) in server/applicationRepository.ts.
 
@@ -11,9 +11,34 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+/// A student account. Passwords are stored only as bcrypt hashes (server/auth.ts).
+model User {
+  id           String           @id @default(cuid())
+  email        String           @unique // stored trimmed and lowercase
+  passwordHash String
+  createdAt    DateTime         @default(now())
+  sessions     Session[]
+  applications JobApplication[]
+}
+
+/// One logged-in browser. `id` is a SHA-256 hash of the cookie token, never the token itself.
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
 /// One job or internship a student is tracking.
 model JobApplication {
   id         String         @id @default(cuid())
+  // Owner. Optional only so this migration keeps rows created before accounts existed;
+  // those rows have no owner and are never shown to anyone. Every query filters by userId.
+  userId     String?
+  user       User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
   company    String
   role       String
   location   String         @default("")
@@ -25,6 +50,8 @@ model JobApplication {
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
   timeline   StatusChange[]
+
+  @@index([userId])
 }
 
 /// Every status change, so the card can show its history ("last change" date).

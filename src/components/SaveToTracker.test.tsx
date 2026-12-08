@@ -111,4 +111,17 @@ describe('Find Jobs save icon → Job Tracker', () => {
     expect(await screen.findByText(/Couldn't save "Data Analyst Program" to your tracker/)).toBeInTheDocument()
     expect(saveButtons()).toHaveLength(5)
   })
+
+  it('asks the student to log in when nobody is logged in', async () => {
+    const loggedOut = () =>
+      new Response(JSON.stringify({ error: 'Please log in to see your applications.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    vi.stubGlobal('fetch', vi.fn(async () => loggedOut()))
+    render(<JobSearch />)
+    await userEvent.setup().click(saveButtons()[0])
+    expect(await screen.findByText('Log in to save jobs to your tracker. Open the Job Tracker page to log in.')).toBeInTheDocument()
+    expect(saveButtons()).toHaveLength(5)
+  })
 })
