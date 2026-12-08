@@ -5,7 +5,10 @@
  */
 import type { DegreeData } from '../lib/catalog/data'
 import { getDegreeProgress as degreeProgressFromCatalog } from '../lib/catalog/progress'
-import { daysUntil, nextSemester, shortDate, shortTime, todayIso } from '../lib/date'
+import type { EventCategory } from '../../shared/events'
+import { daysUntil, nextSemester, shortDate, shortTime } from '../lib/date'
+import { campusClock24, campusDay, daysBetween, eventTimeLabel, notOver } from '../lib/eventTime'
+import { catalogClubId } from './reducer'
 import type { Application, Status } from '../types'
 import type { CampusEvent, Club, PlannedCourse, StoreState } from './types'
 
@@ -180,17 +183,22 @@ export function getUpcomingDeadlines(state: StoreState, now = new Date(), days =
     }]
   })
 
-  const fromEvents: Deadline[] = state.events
-    .filter((e) => e.rsvp && inWindow(e.date))
-    .map((e) => ({
+  // Events the student marked "Going", by their day in Charlotte.
+  const today = campusDay(now)
+  const fromEvents: Deadline[] = getGoingEvents(state, now).flatMap((e) => {
+    const date = campusDay(e.startsOn)
+    const daysLeft = daysBetween(today, date)
+    if (daysLeft < 0 || daysLeft > days) return []
+    return [{
       id: `event-${e.id}`,
-      date: e.date,
+      date,
       title: e.title,
-      subtext: [e.type, e.time].filter(Boolean).join(' · '),
-      daysLeft: daysUntil(e.date, now),
+      subtext: [e.theme || e.categories[0], eventTimeLabel(e)].filter(Boolean).join(' · '),
+      daysLeft,
       href: '#/events',
-      sortTime: '',
-    }))
+      sortTime: e.allDay ? '' : campusClock24(e.startsOn),
+    }]
+  })
 
   return [...fromApps, ...fromEvents].sort((a, b) => a.date.localeCompare(b.date) || a.sortTime.localeCompare(b.sortTime))
 }
@@ -202,6 +210,112 @@ export function daysLeftLabel(daysLeft: number): string {
   return `${daysLeft} days`
 }
 
+// ---------- Events ----------
+
+/** Get Involved interest groups -> the event categories they care about. */
+const INTEREST_EVENT_CATEGORIES: Record<string, EventCategory[]> = {
+  'Business & Finance': ['Career & Professional', 'Info Sessions'],
+  'Computer Science & Tech': ['Learning & Lectures', 'Career & Professional'],
+  Engineering: ['Learning & Lectures', 'Career & Professional'],
+  'Science & Research': ['Learning & Lectures'],
+  'Health & Pre-Med': ['Learning & Lectures'],
+  'Law/Politics & Advocacy': ['Learning & Lectures'],
+  'Arts & Design': ['Arts & Performances'],
+  'Music/Dance & Theater': ['Arts & Performances'],
+  'Media & Writing': ['Arts & Performances'],
+  'Culture & Identity': ['Cultural'],
+  'Community & Social': ['Social'],
+  'Volunteer & Service': ['Service'],
+  'Faith & Spirituality': ['Faith'],
+  'Greek Life': ['Social'],
+  'Sports & Fitness': ['Sports & Fitness'],
+  'Gaming & Hobbies': ['Social'],
+  Education: ['Learning & Lectures'],
+  'Graduate Students': ['Learning & Lectures'],
+}
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+export function isGoing(state: StoreState, event: CampusEvent): boolean {
+  return state.goingEventIds.includes(event.id)
+}
+
+/** Events that haven't ended, soonest first. */
+export function getUpcomingEvents(state: StoreState, now = new Date()): CampusEvent[] {
+  return state.events.items
+    .filter((e) => notOver(e, now))
+    .sort((a, b) => Date.parse(a.startsOn) - Date.parse(b.startsOn))
+}
+
+export function getGoingEvents(state: StoreState, now = new Date()): CampusEvent[] {
+  return getUpcomingEvents(state, now).filter((e) => isGoing(state, e))
+}
+
+/** The joined club hosting this event, matched by NinerEngage id, then by name. */
+export function joinedHost(state: StoreState, event: CampusEvent): Club | undefined {
+  const joined = state.involvement.filter((c) => c.joined)
+  return (
+    (event.hostId ? joined.find((c) => c.id === catalogClubId(event.hostId)) : undefined) ??
+    (event.hostName ? joined.find((c) => same(c.name, event.hostName)) : undefined)
+  )
+}
+
+/** The first Get Involved interest that this event fits, if any. */
+export function matchingInterest(state: StoreState, event: CampusEvent): string | undefined {
+  return state.clubInterests.find((i) => (INTEREST_EVENT_CATEGORIES[i] ?? []).some((c) => event.categories.includes(c)))
+}
+
+/** A company the student is tracking that this event mentions, if any. */
+function trackedCompany(state: StoreState, event: CampusEvent): string | undefined {
+  const text = `${event.title} ${event.hostName} ${event.description}`.toLowerCase()
+  return state.applications.items
+    .filter((a) => a.status !== 'Rejected')
+    .map((a) => a.company)
+    .find((company) => company.trim() && text.includes(company.trim().toLowerCase()))
+}
+
+/** Why this event might suit the student, or '' if nothing stands out. Best reasons first. */
+export function eventReason(state: StoreState, event: CampusEvent): string {
+  const club = joinedHost(state, event)
+  if (club) return `Hosted by ${club.name}, a club you joined`
+  const company = trackedCompany(state, event)
+  if (company) return `Because you're tracking ${company}`
+  const interest = matchingInterest(state, event)
+  if (interest) return `Matches your interest in ${interest}`
+  const industry = state.profile.industries.find((i) => i.trim() && event.title.toLowerCase().includes(i.trim().toLowerCase()))
+  if (industry) return `Matches your interest in ${industry}`
+  if (event.categories.includes('Career & Professional') && state.profile.targetRole) return `Career event for your ${state.profile.targetRole} goal`
+  return ''
+}
+
+function eventScore(state: StoreState, event: CampusEvent): number {
+  if (joinedHost(state, event)) return 4
+  if (trackedCompany(state, event)) return 3
+  if (matchingInterest(state, event)) return 2
+  return eventReason(state, event) ? 1 : 0
+}
+
+/**
+ * A few events for the dashboard in the next two weeks: ones you're going to, then ones hosted by
+ * clubs you joined, then ones that match your interests, then the soonest. Academic calendar dates are skipped.
+ */
+export function getFeaturedEvents(state: StoreState, now = new Date(), limit = 3): CampusEvent[] {
+  const today = campusDay(now)
+  return getUpcomingEvents(state, now)
+    .filter((e) => daysBetween(today, campusDay(e.startsOn)) <= 14)
+    .filter((e) => isGoing(state, e) || !e.categories.includes('Academic Dates'))
+    .map((e, order) => ({ e, order, score: (isGoing(state, e) ? 10 : 0) + eventScore(state, e) }))
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, limit)
+    .map(({ e }) => e)
+}
+
+/** Events marked "Going" this calendar month (Charlotte time). */
+export function getRsvpCountThisMonth(state: StoreState, now = new Date()): number {
+  const month = campusDay(now).slice(0, 7)
+  return getGoingEvents(state, now).filter((e) => campusDay(e.startsOn).startsWith(month)).length
+}
+
 // ---------- Recommendations ----------
 
 export interface Recommendations {
@@ -210,11 +324,9 @@ export interface Recommendations {
   club: { club: Club; reason: string } | null
 }
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-
-/** One skill, one event, and one club picked from the student's goal, saved jobs, and industries. */
+/** One skill, one event, and one club picked from the student's goal, clubs, interests, and saved jobs. */
 export function getRecommendations(state: StoreState, now = new Date()): Recommendations {
-  const { profile, skills, events, involvement, applications } = state
+  const { profile, skills, involvement } = state
   const goal = profile.targetRole
 
   const skillName = skills.target.find((t) => !skills.has.some((h) => same(h, t)))
@@ -222,39 +334,17 @@ export function getRecommendations(state: StoreState, now = new Date()): Recomme
     ? { name: skillName, reason: goal ? `Builds toward ${goal} roles` : 'On your list of skills to build' }
     : null
 
-  // Events coming up that the student hasn't RSVP'd to, about a company they're tracking or an industry they chose.
-  const tracked = applications.items.filter((a) => a.status !== 'Rejected')
-  const today = todayIso(now)
-  let event: Recommendations['event'] = null
-  for (const e of events.filter((ev) => !ev.rsvp && ev.date >= today).sort((a, b) => a.date.localeCompare(b.date))) {
-    const company = tracked.find((a) => e.companies.some((c) => same(c, a.company)))
-    if (company) {
-      event = { event: e, reason: `Because you're tracking ${company.company}` }
-      break
-    }
-    const industry = profile.industries.find((i) => e.industries.some((ei) => same(ei, i)))
-    if (industry) {
-      event = { event: e, reason: `Matches your interest in ${industry}` }
-      break
-    }
-  }
+  // The best-matching event in the next two weeks that the student isn't already going to.
+  const today = campusDay(now)
+  const best = getUpcomingEvents(state, now)
+    .filter((e) => !isGoing(state, e) && !e.categories.includes('Academic Dates') && daysBetween(today, campusDay(e.startsOn)) <= 14)
+    .map((e, order) => ({ e, order, score: eventScore(state, e) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || a.order - b.order)[0]
+  const event = best ? { event: best.e, reason: eventReason(state, best.e) } : null
 
   const clubMatch = goal ? involvement.find((c) => !c.joined && c.relatedRoles.some((r) => same(r, goal))) : undefined
   const club = clubMatch ? { club: clubMatch, reason: `Connects to your ${goal} goal` } : null
 
   return { skill, event, club }
-}
-
-// ---------- Events ----------
-
-/** Events from today on, soonest first. */
-export function getUpcomingEvents(state: StoreState, now = new Date()): CampusEvent[] {
-  const today = todayIso(now)
-  return state.events.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date))
-}
-
-/** RSVPs for events in this calendar month. */
-export function getRsvpCountThisMonth(state: StoreState, now = new Date()): number {
-  const month = todayIso(now).slice(0, 7)
-  return state.events.filter((e) => e.rsvp && e.date.startsWith(month)).length
 }

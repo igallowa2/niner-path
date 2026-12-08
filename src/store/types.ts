@@ -4,6 +4,7 @@
  */
 import type { CompletedCourse } from '../lib/catalog/types'
 import type { StudentProfile } from '../lib/profile'
+import type { CampusEventItem, EventSource, SourceStatus } from '../../shared/events'
 import type { Application } from '../types'
 
 /** The student's onboarding answers that the dashboard uses. Read-only here: edit them in onboarding. */
@@ -43,23 +44,19 @@ export interface ApplicationsSlice {
   items: Application[]
 }
 
-export const EVENT_TYPES = ['Career fair', 'Info session', 'Club meeting'] as const
-export type EventType = (typeof EVENT_TYPES)[number]
+/**
+ * A campus event from NinerEngage (student orgs) or Campus Events (the university), merged by
+ * the server (GET /api/events). Times are ISO strings; show them in America/New_York.
+ */
+export type CampusEvent = CampusEventItem
 
-export interface CampusEvent {
-  id: string
-  title: string
-  /** YYYY-MM-DD */
-  date: string
-  /** "10 AM - 2 PM", free text */
-  time: string
-  location: string
-  type: EventType
-  description: string
-  rsvp: boolean
-  /** Used by "Based on your path": companies and industries this event is about. */
-  companies: string[]
-  industries: string[]
+/** Events live on NinerEngage and Campus Events. The store keeps the latest copy from our API. */
+export interface EventsSlice {
+  status: 'loading' | 'ready' | 'error'
+  error: string
+  items: CampusEvent[]
+  /** Which site loaded ("stale" = an older copy because the site is down). */
+  sources: Record<EventSource, SourceStatus>
 }
 
 export interface SkillsSlice {
@@ -88,7 +85,9 @@ export interface StoreState {
   degree: DegreeSlice
   coursePlan: SemesterPlan[]
   applications: ApplicationsSlice
-  events: CampusEvent[]
+  events: EventsSlice
+  /** Ids of events the student marked "Going". Saved in Niner Path only, not an RSVP on NinerEngage. */
+  goingEventIds: string[]
   skills: SkillsSlice
   involvement: Club[]
   /** Interest groups the student picked on Get Involved ("Business & Finance", ...). */
@@ -98,4 +97,4 @@ export interface StoreState {
 }
 
 /** The parts of the store saved in localStorage (profile comes from onboarding, applications from the API). */
-export type SavedState = Pick<StoreState, 'degree' | 'coursePlan' | 'events' | 'skills' | 'involvement' | 'clubInterests' | 'usingSampleData'>
+export type SavedState = Pick<StoreState, 'degree' | 'coursePlan' | 'goingEventIds' | 'skills' | 'involvement' | 'clubInterests' | 'usingSampleData'>

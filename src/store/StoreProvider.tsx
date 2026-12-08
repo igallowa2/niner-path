@@ -5,13 +5,15 @@
  * - profile: the onboarding answers (src/lib/onboarding.ts), read when the app opens.
  * - applications: the database, through the API (src/lib/storage.ts). Changes are saved on
  *   the server first, then copied into the store, so every page sees them right away.
- * - degree, coursePlan, events, skills, involvement: saved in this browser (localStorage).
+ * - events: NinerEngage + Campus Events, through the API (src/lib/events.ts). Only the ids of
+ *   events marked "Going" are saved.
+ * - degree, coursePlan, goingEventIds, skills, involvement: saved in this browser (localStorage).
  *   The first time, they're filled from ./mockData.ts so the app isn't empty.
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { COMPLETED_COURSES_KEY, loadCompletedCourses } from '../lib/catalog/completedCourses'
 import { useDegreeProgram } from '../lib/catalog/data'
-import { todayIso } from '../lib/date'
+import { loadEvents } from '../lib/events'
 import { loadOnboarding } from '../lib/onboarding'
 import { getProfile } from '../lib/profile'
 import {
@@ -45,7 +47,6 @@ function isSavedState(v: unknown): v is SavedState {
     !!s &&
     Array.isArray(s.degree?.completedCourses) &&
     Array.isArray(s.coursePlan) &&
-    Array.isArray(s.events) &&
     Array.isArray(s.skills?.has) &&
     Array.isArray(s.skills?.target) &&
     Array.isArray(s.involvement)
@@ -58,7 +59,19 @@ function loadSavedState(profile: ProfileSlice, sampleData: boolean): SavedState 
     const raw = localStorage.getItem(STORE_KEY)
     const value: unknown = raw ? JSON.parse(raw) : null
     // Data saved before clubInterests existed doesn't have it: start it empty.
-    if (isSavedState(value)) return { ...value, clubInterests: Array.isArray(value.clubInterests) ? value.clubInterests : [] }
+    if (isSavedState(value)) {
+      // Older saved data may be missing newer parts (and may have sample events, which are dropped).
+      const old = value as SavedState & { events?: unknown }
+      return {
+        degree: old.degree,
+        coursePlan: old.coursePlan,
+        skills: old.skills,
+        involvement: old.involvement,
+        usingSampleData: old.usingSampleData,
+        clubInterests: Array.isArray(old.clubInterests) ? old.clubInterests : [],
+        goingEventIds: Array.isArray(old.goingEventIds) ? old.goingEventIds : [],
+      }
+    }
   } catch {
     // Blocked or broken storage: fall through and start fresh.
   }
@@ -71,7 +84,7 @@ function loadSavedState(profile: ProfileSlice, sampleData: boolean): SavedState 
     }
   })()
   if (hadCourses) return { ...emptySavedState(profile.skills), degree: { completedCourses: loadCompletedCourses() } }
-  return sampleData ? createSampleState(todayIso(), profile.skills) : emptySavedState(profile.skills)
+  return sampleData ? createSampleState(profile.skills) : emptySavedState(profile.skills)
 }
 
 function init(sampleData: boolean): StoreState {
@@ -79,6 +92,7 @@ function init(sampleData: boolean): StoreState {
   return {
     profile,
     applications: { status: 'loading', error: '', items: [] },
+    events: { status: 'loading', error: '', items: [], sources: { engage: 'unavailable', campus: 'unavailable' } },
     ...loadSavedState(profile, sampleData),
   }
 }
@@ -100,15 +114,15 @@ export function StoreProvider({ children, sampleData = true }: Props) {
   const degreeProgram = useDegreeProgram()
 
   // Save the local parts whenever they change.
-  const { degree, coursePlan, events, skills, involvement, clubInterests, usingSampleData } = state
+  const { degree, coursePlan, goingEventIds, skills, involvement, clubInterests, usingSampleData } = state
   useEffect(() => {
-    const saved: SavedState = { degree, coursePlan, events, skills, involvement, clubInterests, usingSampleData }
+    const saved: SavedState = { degree, coursePlan, goingEventIds, skills, involvement, clubInterests, usingSampleData }
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(saved))
     } catch {
       // Storage blocked (e.g. private browsing): the data still works until the page closes.
     }
-  }, [degree, coursePlan, events, skills, involvement, clubInterests, usingSampleData])
+  }, [degree, coursePlan, goingEventIds, skills, involvement, clubInterests, usingSampleData])
 
   // Load applications from the database when the app opens (and on "Try again").
   // Only the newest request counts, so a slow old reply can't overwrite a newer one.
@@ -124,6 +138,20 @@ export function StoreProvider({ children, sampleData = true }: Props) {
     const requests = latestRequest
     return () => { requests.current++ } // ignore the reply if the app closed first
   }, [loadApps])
+
+  // Load campus events the same way.
+  const latestEventsRequest = useRef(0)
+  const loadEventList = useCallback(() => {
+    const id = ++latestEventsRequest.current
+    loadEvents()
+      .then((data) => { if (id === latestEventsRequest.current) dispatch({ type: 'events/loaded', data }) })
+      .catch((err) => { if (id === latestEventsRequest.current) dispatch({ type: 'events/failed', error: errorText(err) }) })
+  }, [])
+  useEffect(() => {
+    loadEventList()
+    const requests = latestEventsRequest
+    return () => { requests.current++ }
+  }, [loadEventList])
 
   const value = useMemo<StoreValue>(
     () => ({
@@ -145,12 +173,16 @@ export function StoreProvider({ children, sampleData = true }: Props) {
         await deleteApplication(id)
         dispatch({ type: 'applications/removed', id })
       },
+      reloadEvents() {
+        dispatch({ type: 'events/loading' })
+        loadEventList()
+      },
       reloadApplications() {
         dispatch({ type: 'applications/loading' })
         loadApps()
       },
     }),
-    [state, now, degreeProgram, loadApps],
+    [state, now, degreeProgram, loadApps, loadEventList],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

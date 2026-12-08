@@ -16,6 +16,7 @@ export interface StoreValue {
   changeApplicationStatus: (id: string, status: Status) => Promise<Application>
   removeApplication: (id: string) => Promise<void>
   reloadApplications: () => void
+  reloadEvents: () => void
 }
 
 export const StoreContext = createContext<StoreValue | null>(null)

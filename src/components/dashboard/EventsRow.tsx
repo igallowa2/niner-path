@@ -1,38 +1,15 @@
-import { dateTile, monthName } from '../../lib/date'
+import { monthName } from '../../lib/date'
 import { useStore } from '../../store/hooks'
-import { getRsvpCountThisMonth, getUpcomingEvents } from '../../store/selectors'
-import type { CampusEvent } from '../../store/types'
+import { eventReason, getFeaturedEvents, getRsvpCountThisMonth, isGoing } from '../../store/selectors'
+import { EventCard } from '../events/EventCard'
 import { CardTitle, EmptyState } from './parts'
 
-/** The date block, type tag, and RSVP button for one event. Also used on the Events page. */
-export function EventCard({ event, onToggleRsvp }: { event: CampusEvent; onToggleRsvp: () => void }) {
-  const tile = dateTile(event.date)
-  return (
-    <article className="event-card">
-      <div className="date-tile" aria-hidden="true"><small>{tile.month}</small><strong>{tile.day}</strong></div>
-      <div>
-        <span className={`type-tag type-${event.type.toLowerCase().replace(/\s+/g, '-')}`}>{event.type}</span>
-        <h3>{event.title}</h3>
-        <p className="event-meta">{tile.month} {tile.day}{event.time ? ` · ${event.time}` : ''}{event.location ? ` · ${event.location}` : ''}</p>
-        <p>{event.description}</p>
-        <button
-          type="button"
-          className={`event-rsvp${event.rsvp ? ' active' : ''}`}
-          aria-pressed={event.rsvp}
-          aria-label={event.rsvp ? `Cancel RSVP for ${event.title}` : `RSVP to ${event.title}`}
-          onClick={onToggleRsvp}
-        >
-          {event.rsvp ? "✓ Going · Cancel" : 'RSVP'}
-        </button>
-      </div>
-    </article>
-  )
-}
-
+/** Three events for the dashboard: ones you're going to, then ones from your clubs and interests. */
 export function EventsRow() {
-  const { state, now, dispatch } = useStore()
-  const upcoming = getUpcomingEvents(state, now).slice(0, 3)
-  const rsvps = getRsvpCountThisMonth(state, now)
+  const { state, now, dispatch, reloadEvents } = useStore()
+  const { status, error } = state.events
+  const featured = getFeaturedEvents(state, now)
+  const going = getRsvpCountThisMonth(state, now)
   const month = monthName(now.getMonth() + 1)
 
   return (
@@ -40,15 +17,29 @@ export function EventsRow() {
       <CardTitle
         id="events-title"
         title="Campus events"
-        subtitle={`${rsvps} ${rsvps === 1 ? 'RSVP' : 'RSVPs'} in ${month}`}
+        subtitle={`${going} ${going === 1 ? 'RSVP' : 'RSVPs'} in ${month}`}
         action={<a className="text-link" href="#/events">View all events →</a>}
       />
-      {upcoming.length === 0 ? (
-        <EmptyState text="No upcoming events right now." action="View all events" href="#/events" />
+      {status === 'loading' ? (
+        <p className="card-note" role="status">Loading campus events…</p>
+      ) : status === 'error' ? (
+        <div className="card-empty" role="alert">
+          <p>{error}</p>
+          <button type="button" className="np-button secondary" onClick={reloadEvents}>Try again</button>
+        </div>
+      ) : featured.length === 0 ? (
+        <EmptyState text="No campus events in the next two weeks." action="View all events" href="#/events" />
       ) : (
         <div className="events-grid">
-          {upcoming.map((e) => (
-            <EventCard key={e.id} event={e} onToggleRsvp={() => dispatch({ type: 'events/toggleRsvp', id: e.id })} />
+          {featured.map((e) => (
+            <EventCard
+              key={e.id}
+              event={e}
+              compact
+              going={isGoing(state, e)}
+              reason={eventReason(state, e)}
+              onToggleGoing={() => dispatch({ type: 'events/toggleGoing', id: e.id })}
+            />
           ))}
         </div>
       )}

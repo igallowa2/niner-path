@@ -3,12 +3,16 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import { clearCatalogCache } from '../lib/catalog/data'
+import { TEST_EVENTS, TEST_EVENTS_REPLY } from '../test/events'
 import { finishOnboardingForTest } from '../test/profile'
 import type { Application } from '../types'
 import { createSampleState, sampleApplications } from './mockData'
 import { reducer } from './reducer'
 import {
   boardCardDate,
+  eventReason,
+  getFeaturedEvents,
+  getRsvpCountThisMonth,
   getGettingStarted,
   getKeyDate,
   getNeedsAttentionCount,
@@ -29,7 +33,9 @@ function sampleState(): StoreState {
       skills: ['Excel'], industries: ['Finance'],
     },
     applications: { status: 'ready', error: '', items: sampleApplications(TODAY) },
-    ...createSampleState(TODAY, ['Excel'], NOW),
+    events: { status: 'ready', error: '', items: TEST_EVENTS, sources: { engage: 'ok', campus: 'ok' } },
+    ...createSampleState(['Excel'], NOW),
+    goingEventIds: ['campus-fair', 'engage-econ'],
   }
 }
 
@@ -47,15 +53,16 @@ describe('selectors', () => {
     expect(getNeedsAttentionCount(sampleState(), NOW)).toBe(3) // Bank of America, Truist, Lowe's
   })
 
-  it('lists application dates and RSVPd events in the next two weeks, soonest first', () => {
-    const titles = getUpcomingDeadlines(sampleState(), NOW).map((d) => d.title)
-    expect(titles).toEqual([
+  it('lists application dates and events marked Going in the next two weeks, soonest first', () => {
+    const deadlines = getUpcomingDeadlines(sampleState(), NOW)
+    expect(deadlines.map((d) => d.title)).toEqual([
       'Apply to Bank of America',
+      'Interview with Truist', // 10 AM, same time as the fair: applications list first
       'Charlotte Finance Career Fair',
-      'Interview with Truist',
       "Reply to Lowe's offer",
       'Economics Club market roundtable',
     ])
+    expect(deadlines[2]).toMatchObject({ date: '2026-12-11', daysLeft: 3, subtext: 'Professional Development · 10 AM - 2 PM' })
   })
 
   it('recommends a missing skill, an event about a tracked company, and a club for the goal', () => {
@@ -64,6 +71,27 @@ describe('selectors', () => {
     expect(event?.event.title).toBe('Bank of America analyst info session')
     expect(event?.reason).toBe("Because you're tracking Bank of America")
     expect(club?.club.name).toBe('Data Analytics Society')
+  })
+
+  it('prefers events hosted by clubs the student joined, then ones matching their interests', () => {
+    let state = { ...sampleState(), goingEventIds: [] as string[] }
+    state = reducer(state, { type: 'clubs/join', club: { id: '555', name: 'Economics Club', summary: '', engageUrl: '', logoUrl: '', categories: [], interests: [] } })
+    const econ = TEST_EVENTS.find((e) => e.id === 'engage-econ')!
+    expect(eventReason(state, econ)).toBe('Hosted by Economics Club, a club you joined')
+    expect(getRecommendations(state, NOW).event?.event.title).toBe('Economics Club market roundtable')
+
+    state = reducer(state, { type: 'clubs/toggleInterest', interest: 'Sports & Fitness' })
+    const yoga = TEST_EVENTS.find((e) => e.id === 'campus-yoga')!
+    expect(eventReason(state, yoga)).toBe('Matches your interest in Sports & Fitness')
+
+    // Dashboard row: joined club first, then the tracked company, then interests. Past events and exam dates are skipped.
+    expect(getFeaturedEvents(state, NOW).map((e) => e.id)).toEqual(['engage-econ', 'engage-boa', 'campus-yoga'])
+  })
+
+  it('counts events marked Going this month and keeps them in the dashboard row', () => {
+    const state = sampleState()
+    expect(getRsvpCountThisMonth(state, NOW)).toBe(2)
+    expect(getFeaturedEvents(state, NOW).slice(0, 2).map((e) => e.id)).toEqual(['campus-fair', 'engage-econ'])
   })
 
   it('checks off getting started as the student plans next semester', () => {
@@ -85,6 +113,7 @@ function fakeApi() {
   let db: Application[] = sampleApplications(TODAY)
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
     if (url === '/api/applications') return json(200, db)
+    if (url === '/api/events') return json(200, TEST_EVENTS_REPLY)
     const match = url.match(/^\/api\/applications\/([^/]+)\/status$/)
     if (match && init.method === 'PATCH') {
       const { status } = JSON.parse(String(init.body))
@@ -139,13 +168,17 @@ describe('dashboard stays in sync with the other pages', () => {
     expect(jobTrackerLink()).toHaveAccessibleDescription('2 applications need attention')
     expect(within(deadlines()).queryByText('Interview with Truist')).not.toBeInTheDocument()
 
-    // RSVP to an event on the Events page: it shows up in the next two weeks and the RSVP count.
-    expect(screen.getByText('2 RSVPs in December')).toBeInTheDocument()
+    // Mark an event "Going" on the Events page: it shows up in the next two weeks and the RSVP count.
+    expect(screen.getByText('0 RSVPs in December')).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Events' }))
-    await user.click(await screen.findByRole('button', { name: 'RSVP to Bank of America analyst info session' }))
+    const going = await screen.findByRole('button', { name: 'Going to Bank of America analyst info session' })
+    expect(going).toHaveAttribute('aria-pressed', 'false')
+    await user.click(going)
+    expect(going).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('link', { name: 'Dashboard' }))
-    expect(await screen.findByText('3 RSVPs in December')).toBeInTheDocument()
+    expect(await screen.findByText('1 RSVP in December')).toBeInTheDocument()
     expect(within(deadlines()).getByText('Bank of America analyst info session')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('niner-path.store')!).goingEventIds).toEqual(['engage-boa'])
   }, 20_000) // clicks through four pages, so it needs more than the 5 second default
 
   it('shows friendly empty states when there is no data', async () => {

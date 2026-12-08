@@ -5,6 +5,7 @@
 import { normalizeCode } from '../lib/catalog/progress'
 import type { CompletedCourse } from '../lib/catalog/types'
 import type { CatalogClub } from '../../shared/clubs'
+import type { EventsResponse } from '../../shared/events'
 import type { Application } from '../types'
 import type { Club, PlannedCourse, SavedState, StoreState } from './types'
 
@@ -23,8 +24,12 @@ export type Action =
   // Course plan
   | { type: 'plan/addCourse'; term: string; course: PlannedCourse }
   | { type: 'plan/removeCourse'; term: string; code: string }
-  // Events, skills, involvement
-  | { type: 'events/toggleRsvp'; id: string }
+  // Events (loaded from the API; "Going" is saved locally)
+  | { type: 'events/loading' }
+  | { type: 'events/loaded'; data: EventsResponse }
+  | { type: 'events/failed'; error: string }
+  | { type: 'events/toggleGoing'; id: string }
+  // Skills, involvement
   | { type: 'skills/markLearned'; skill: string }
   | { type: 'skills/addTarget'; skill: string }
   | { type: 'involvement/toggleJoined'; id: string }
@@ -40,7 +45,7 @@ export function emptySavedState(skills: string[]): SavedState {
     usingSampleData: false,
     degree: { completedCourses: [] },
     coursePlan: [],
-    events: [],
+    goingEventIds: [],
     skills: { has: [...skills], target: [] },
     involvement: [],
     clubInterests: [],
@@ -105,8 +110,16 @@ export function reducer(state: StoreState, action: Action): StoreState {
           .filter((p) => p.courses.length > 0),
       }
 
-    case 'events/toggleRsvp':
-      return { ...state, events: state.events.map((e) => (e.id === action.id ? { ...e, rsvp: !e.rsvp } : e)) }
+    case 'events/loading':
+      return { ...state, events: { ...state.events, status: 'loading', error: '' } }
+    case 'events/loaded':
+      return { ...state, events: { status: 'ready', error: '', items: action.data.events, sources: action.data.sources } }
+    case 'events/failed':
+      return { ...state, events: { ...state.events, status: 'error', error: action.error } }
+    case 'events/toggleGoing': {
+      const going = state.goingEventIds.includes(action.id)
+      return { ...state, goingEventIds: going ? state.goingEventIds.filter((id) => id !== action.id) : [...state.goingEventIds, action.id] }
+    }
 
     case 'skills/markLearned': {
       const { has, target } = state.skills
@@ -156,6 +169,7 @@ export function reducer(state: StoreState, action: Action): StoreState {
         ...state,
         ...emptySavedState(action.skills),
         clubInterests: state.clubInterests,
+        goingEventIds: state.goingEventIds,
         involvement: state.involvement.filter((c) => c.engageUrl),
       }
   }

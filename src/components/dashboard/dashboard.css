@@ -100,10 +100,8 @@
 .date-tile { width: 54px; height: 62px; flex: 0 0 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 8px; background: var(--np-page-bg); }
 .date-tile small { color: var(--np-muted); font-size: 10px; }
 .date-tile strong { color: var(--np-green); font-family: var(--np-font-serif); font-size: 23px; font-weight: 400; }
-.type-tag { padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; }
-.type-career-fair { color: var(--np-green); background: var(--np-green-pale); }
-.type-info-session { color: var(--np-tone-applied-text); background: var(--np-tone-applied-bg); }
-.type-club-meeting { color: var(--np-tone-interview-text); background: var(--np-tone-interview-bg); }
+.type-tag { padding: 3px 7px; border-radius: 6px; color: var(--np-green); background: var(--np-green-pale); font-size: 10px; font-weight: 700; }
+.type-virtual { color: var(--np-tone-applied-text); background: var(--np-tone-applied-bg); }
 .event-rsvp { margin-top: 2px; padding: 0; border: 0; background: transparent; color: var(--np-green); font: 600 12px var(--np-font-sans); cursor: pointer; }
 .event-rsvp.active { color: var(--np-muted); }
 .event-rsvp:hover { text-decoration: underline; }
@@ -159,4 +157,38 @@
   .club-row { grid-template-columns: 40px minmax(0, 1fr); }
   .club-actions { grid-column: 2; flex-direction: row; align-items: center; }
   .club-filters { flex-wrap: wrap; }
+}
+
+/* ---- Events: cards from NinerEngage and Campus Events ---- */
+.event-card.going { border-color: var(--np-green-soft-border); }
+.event-image { width: 132px; height: 96px; flex: 0 0 132px; border-radius: 8px; object-fit: cover; background: var(--np-page-bg); }
+.event-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.source-badge { padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+.source-engage { color: var(--np-tone-interview-text); background: var(--np-tone-interview-bg); }
+.source-campus { color: var(--np-gold-text); background: #f8f0d9; }
+.event-card .event-host { color: var(--np-text-secondary); font-size: 12px; font-weight: 600; }
+.event-card .event-reason { color: var(--np-green); font-size: 11px; font-weight: 600; }
+.perk-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.perk-tags li { padding: 2px 7px; border-radius: 5px; color: var(--np-green); background: var(--np-green-pale); font-size: 10px; font-weight: 600; }
+.event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 2px; }
+.event-actions .text-link { font-size: 12px; }
+.event-rsvp { padding: 5px 10px; border: 1px solid var(--np-border); border-radius: 6px; background: var(--np-card); }
+.event-rsvp.active { border-color: var(--np-green); color: var(--np-on-green); background: var(--np-green); }
+.event-rsvp.active:hover { text-decoration: none; background: var(--np-green-hover); }
+
+.going-note { padding: 12px 14px; border: 1px solid var(--np-border); border-radius: 8px; background: var(--np-card); }
+.event-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.np-input { min-width: 0; flex: 1 1 240px; height: 38px; padding: 0 11px; border: 1px solid var(--np-border-input); border-radius: 8px; background: var(--np-card); font: 13px var(--np-font-sans); color: var(--np-heading); }
+.segmented { display: inline-flex; overflow: hidden; border: 1px solid var(--np-border); border-radius: 8px; }
+.segmented button { padding: 8px 12px; border: 0; border-right: 1px solid var(--np-border); background: var(--np-card); color: var(--np-text-secondary); font: 600 12px var(--np-font-sans); cursor: pointer; }
+.segmented button:last-child { border-right: 0; }
+.segmented button.active { color: var(--np-green); background: var(--np-green-pale); }
+.segmented button:focus-visible, .np-input:focus-visible { outline: 2px solid var(--np-green); outline-offset: 2px; }
+.event-day { display: flex; flex-direction: column; gap: 10px; }
+.event-day-heading { padding-top: 6px; font-family: var(--np-font-serif); font-size: 17px; font-weight: 400; }
+.event-day-heading span { color: var(--np-muted); font-family: var(--np-font-sans); font-size: 12px; }
+.event-list { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 600px) {
+  .event-card { flex-direction: column; }
+  .event-image { width: 100%; height: 140px; flex-basis: auto; }
 }

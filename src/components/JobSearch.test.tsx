@@ -70,8 +70,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** URLs of every request except the tracker's own /api/applications calls. */
-const liveCalls = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => !u.startsWith('/api/applications'))
+/** URLs of every request except the ones the shared store makes on its own (applications and campus events). */
+const liveCalls = () =>
+  fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => !u.startsWith('/api/applications') && !u.startsWith('/api/events'))
 const subtitle = () => screen.getByText(/sample opening/)
 const opportunities = () => within(screen.getByRole('region', { name: 'Opportunities for you' }))
 const companies = () => opportunities().queryAllByRole('listitem').map((li) => li.querySelector('.fj-company')?.textContent)

@@ -107,8 +107,7 @@ export function sampleApplications(today: string): Application[] {
 }
 
 /** Sample local data. `skills` is the student's own skills from onboarding. */
-export function createSampleState(today: string, skills: string[], now = new Date()): SavedState {
-  const day = (n: number) => addDays(today, n)
+export function createSampleState(skills: string[], now = new Date()): SavedState {
   return {
     usingSampleData: true,
     clubInterests: [],
@@ -141,56 +140,8 @@ export function createSampleState(today: string, skills: string[], now = new Dat
         ],
       },
     ],
-    events: [
-      {
-        id: 'event-finance-fair',
-        title: 'Charlotte Finance Career Fair',
-        date: day(3),
-        time: '10 AM - 2 PM',
-        location: 'Student Union',
-        type: 'Career fair',
-        description: 'Meet recruiters from banks and financial firms hiring for internships and analyst programs.',
-        rsvp: true,
-        companies: ['Bank of America', 'Wells Fargo', 'Truist', 'Capital One'],
-        industries: ['Finance', 'Banking', 'Risk'],
-      },
-      {
-        id: 'event-boa-info',
-        title: 'Bank of America analyst info session',
-        date: day(6),
-        time: '5 PM - 6 PM',
-        location: 'Friday Building',
-        type: 'Info session',
-        description: 'Learn what analysts do in their first year and how the application process works.',
-        rsvp: false,
-        companies: ['Bank of America'],
-        industries: ['Finance', 'Banking'],
-      },
-      {
-        id: 'event-econ-club',
-        title: 'Economics Club market roundtable',
-        date: day(9),
-        time: '6 PM - 7 PM',
-        location: 'Belk College of Business',
-        type: 'Club meeting',
-        description: 'Students talk through this month’s market news and what it means for the economy.',
-        rsvp: true,
-        companies: [],
-        industries: ['Finance', 'Economics'],
-      },
-      {
-        id: 'event-data-society',
-        title: 'Data Analytics Society project night',
-        date: day(13),
-        time: '6 PM - 8 PM',
-        location: 'Woodward Hall',
-        type: 'Club meeting',
-        description: 'Work on a team data project and practice SQL and dashboards with other students.',
-        rsvp: false,
-        companies: [],
-        industries: ['Data analytics', 'Technology'],
-      },
-    ],
+    // Events are real (NinerEngage + Campus Events), so there are no sample events.
+    goingEventIds: [],
     skills: {
       has: [...skills],
       target: ['SQL', 'Python', 'Tableau', 'Financial modeling'].filter((s) => !skills.includes(s)),

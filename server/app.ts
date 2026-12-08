@@ -9,6 +9,7 @@
  *   GET    /api/colleges, /api/programs[?college&type&search], /api/programs/:id
  *   GET    /api/courses[?prefix=ECON], /api/courses/:code   -> course catalog (read-only)
  *   GET    /api/clubs                         -> ClubsResponse (UNC Charlotte clubs from NinerEngage, cached 24h)
+ *   GET    /api/events                        -> EventsResponse (NinerEngage + Campus Events, cached 30 min each)
  *   GET    /api/health                        -> which services are configured (no secrets)
  *
  * Express 5 passes errors from async handlers to the error handler at the bottom.
@@ -16,6 +17,10 @@
 import express, { type NextFunction, type Request, type Response } from 'express'
 import type { ApiErrorBody, CareerSearchResponse, JobSearchResponse } from '../shared/api'
 import type { ClubsResponse } from '../shared/clubs'
+import type { CampusEventItem, EventSource, EventsResponse, SourceStatus } from '../shared/events'
+import { fetchEngageEvents } from './engageEvents'
+import { mergeEvents } from './eventsMerge'
+import { fetchLocalistEvents } from './localist'
 import { searchAdzuna } from './adzuna'
 import {
   createApplication,
@@ -51,6 +56,8 @@ const MAX_PAGE = 50
 const JOBS_TTL_MS = 10 * 60 * 1000 // 10 minutes: listings change often
 const CAREERS_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours: O*NET updates quarterly
 const CLUBS_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours: the club list changes slowly
+const EVENTS_TTL_MS = 30 * 60 * 1000 // 30 minutes: events get added and changed during the day
+export const EVENTS_DOWN_MESSAGE = "We couldn't load campus events right now. Please try again later."
 export const CLUBS_DOWN_MESSAGE = "We couldn't load the club list from NinerEngage right now. Please try again later."
 // 30 searches per minute per client: plenty for a person, stops a script from draining our quota.
 const SEARCH_RATE_LIMIT = { max: 30, windowMs: 60 * 1000 }
@@ -194,6 +201,52 @@ export function createApp(config: AppConfig = {}) {
     const result = await searchOnet(keyword, { apiKey, fetchImpl })
     careersCache.set(key, result)
     res.set('X-Cache', 'MISS').json(result)
+  })
+
+  // ---- Events (NinerEngage + Campus Events) ----
+  // Each site has its own cache and its own "last good list", so one being down doesn't hide the other.
+  const eventFetchers: Record<EventSource, (now: Date) => Promise<CampusEventItem[]>> = {
+    engage: (now) => fetchEngageEvents(fetchImpl, now),
+    campus: (now) => fetchLocalistEvents(fetchImpl, now),
+  }
+  const eventCaches: Record<EventSource, TtlCache<CampusEventItem[]>> = {
+    engage: new TtlCache(EVENTS_TTL_MS, 1, config.now),
+    campus: new TtlCache(EVENTS_TTL_MS, 1, config.now),
+  }
+  const lastEvents: Record<EventSource, CampusEventItem[] | null> = { engage: null, campus: null }
+  const eventRequests: Record<EventSource, Promise<CampusEventItem[]> | null> = { engage: null, campus: null }
+
+  async function loadSource(source: EventSource): Promise<{ events: CampusEventItem[]; status: SourceStatus }> {
+    const cached = eventCaches[source].get('all')
+    if (cached) return { events: cached, status: 'ok' }
+    try {
+      eventRequests[source] ??= eventFetchers[source](new Date(config.now?.() ?? Date.now()))
+      const events = await eventRequests[source]
+      eventCaches[source].set('all', events)
+      lastEvents[source] = events
+      return { events, status: 'ok' }
+    } catch {
+      const last = lastEvents[source]
+      return last ? { events: last, status: 'stale' } : { events: [], status: 'unavailable' }
+    } finally {
+      eventRequests[source] = null
+    }
+  }
+
+  app.get('/api/events', async (_req, res) => {
+    const [engage, campus] = await Promise.all([loadSource('engage'), loadSource('campus')])
+    if (engage.status === 'unavailable' && campus.status === 'unavailable') {
+      return void res.status(503).json({ error: { code: 'upstream', message: EVENTS_DOWN_MESSAGE } } satisfies ApiErrorBody)
+    }
+    // Drop events that ended while they sat in the cache.
+    const now = config.now?.() ?? Date.now()
+    // No end time listed: assume it runs about 2 hours.
+    const notOver = (e: CampusEventItem) => (e.endsOn ? Date.parse(e.endsOn) : Date.parse(e.startsOn) + 2 * 60 * 60 * 1000) >= now
+    const body: EventsResponse = {
+      events: mergeEvents(engage.events.filter(notOver), campus.events.filter(notOver)),
+      sources: { engage: engage.status, campus: campus.status },
+    }
+    res.json(body)
   })
 
   // ---- Clubs (NinerEngage) ----
