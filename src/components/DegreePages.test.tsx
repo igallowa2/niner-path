@@ -139,7 +139,7 @@ describe('My Degree', () => {
 })
 
 describe('Skill Builder', () => {
-  it('shows skills from passed courses apart from manual ones, and hides targets they cover', async () => {
+  it('shows skills from passed courses in their own group, and hides targets they cover', async () => {
     localStorage.setItem(COMPLETED_COURSES_KEY, JSON.stringify([
       { code: 'ECON 3112', status: 'completed', grade: 'B' },
       { code: 'ECON 3125', status: 'completed' },
@@ -148,12 +148,14 @@ describe('Skill Builder', () => {
     const user = userEvent.setup()
     await user.type(screen.getByRole('textbox', { name: 'New skill to build' }), 'SQL{Enter}')
 
-    const fromCourses = within(await screen.findByRole('list', { name: 'Skills from your courses' }))
+    const fromCourses = within(await screen.findByRole('list', { name: 'From your courses' }))
     expect(fromCourses.getByText('Economic Analysis')).toBeInTheDocument()
-    expect(fromCourses.getByText('From ECON 3112')).toBeInTheDocument()
-    expect(fromCourses.getByText('From ECON 3125')).toBeInTheDocument()
-    expect(screen.getByText(/To remove one, remove the course or mark it in progress/)).toBeInTheDocument()
+    expect(fromCourses.getByText('ECON 3112')).toBeInTheDocument()
+    expect(fromCourses.getByText('ECON 3125')).toBeInTheDocument()
+    expect(fromCourses.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/remove the course or mark it in progress/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'My Degree' })).toHaveAttribute('href', '#/degree')
+    expect(screen.getByRole('link', { name: 'My Profile' })).toHaveAttribute('href', '#/profile')
 
     // Statistics comes from ECON 3125, so it isn't added to "Skills to build".
     await user.type(screen.getByRole('textbox', { name: 'New skill to build' }), 'statistics{Enter}')

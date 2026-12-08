@@ -8,6 +8,7 @@ import { finishOnboardingForTest } from '../test/profile'
 import type { Application } from '../types'
 import { createSampleState, sampleApplications } from './mockData'
 import { reducer } from './reducer'
+import { EMPTY_PROFILE_DATA } from '../../shared/profile'
 import type { CourseIndex } from '../lib/catalog/progress'
 import type { Course } from '../lib/catalog/types'
 import {
@@ -21,6 +22,7 @@ import {
   getNeedsAttentionCount,
   getRecommendations,
   getUpcomingDeadlines,
+  getSkillInventory,
   getSkillsToBuild,
   keyDateLabel,
   skillsFromCourses,
@@ -39,6 +41,7 @@ function sampleState(): StoreState {
     },
     applications: { status: 'ready', error: '', items: sampleApplications(TODAY) },
     events: { status: 'ready', error: '', items: TEST_EVENTS, sources: { engage: 'ok', campus: 'ok' } },
+    profileSections: { status: 'ready', error: '', data: EMPTY_PROFILE_DATA },
     ...createSampleState(['Excel'], NOW),
     goingEventIds: ['campus-fair', 'engage-econ'],
   }
@@ -95,6 +98,45 @@ describe('skills from courses', () => {
     const removed = withCourses([{ code: 'ECON 2101', status: 'in-progress' }])
     expect(allSkillsHave(removed, SKILL_CATALOG)).toEqual(['Excel', 'communication'])
     expect(removed.skills.has).toEqual(['Excel', 'communication'])
+  })
+
+  it('combines skills from every source once each, with where each came from', () => {
+    const withProfile: StoreState = {
+      ...state,
+      profileSections: {
+        status: 'ready',
+        error: '',
+        data: {
+          ...EMPTY_PROFILE_DATA,
+          skills: [
+            { id: 'p1', name: 'Tableau', source: 'manual', createdAt: '' },
+            { id: 'p2', name: 'Python', source: 'resume', createdAt: '' },
+            { id: 'p3', name: 'excel', source: 'resume', createdAt: '' }, // already added by hand
+          ],
+          experience: [{
+            id: 'x1', title: 'Analyst Intern', organization: 'Truist', employmentType: 'Internship', location: '', locationType: '',
+            startMonth: '2026-05', endMonth: '2026-08', current: false, description: '', skills: ['python', 'Econometrics'],
+          }],
+          education: [{
+            id: 'u1', school: 'UNC Charlotte', degree: '', fieldOfStudy: '', startMonth: '', endMonth: '', activities: '', description: '',
+            skills: ['Econometrics'],
+          }],
+        },
+      },
+    }
+    const inventory = getSkillInventory(withProfile, SKILL_CATALOG)
+    expect(inventory.map((e) => [e.name, e.group, e.sources.join(' · ')])).toEqual([
+      ['Excel', 'manual', 'Added by you · Your resume'],
+      ['communication', 'manual', 'Added by you · ECON 2101'],
+      ['Tableau', 'manual', 'Added by you'],
+      ['Python', 'resume', 'Your resume · Analyst Intern at Truist'],
+      ['Econometrics', 'items', 'Analyst Intern at Truist · UNC Charlotte'],
+      ['Economic Analysis', 'courses', 'ECON 2101 · ECON 3112'],
+    ])
+    expect(inventory[0]).toMatchObject({ localName: 'Excel', profileSkillIds: ['p3'] })
+    expect(allSkillsHave(withProfile, SKILL_CATALOG)).toHaveLength(6)
+    // A target covered by an experience entry is hidden too.
+    expect(getSkillsToBuild({ ...withProfile, skills: { has: [], target: ['econometrics', 'SQL'] } }, SKILL_CATALOG)).toEqual(['SQL'])
   })
 
   it('hides skills to build that a course already covers, and skips them in recommendations', () => {

@@ -6,6 +6,7 @@ import { JobSearch } from './JobSearch'
 import { FILTER_PREFS_KEY } from '../lib/findJobs'
 import type { CareerSearchResponse, JobSearchResponse } from '../../shared/api'
 import { finishOnboardingForTest } from '../test/profile'
+import { EMPTY_PROFILE_DATA } from '../../shared/profile'
 import { renderWithStore } from '../test/renderWithStore'
 
 // The browser code only calls OUR /api routes. Here we fake those replies,
@@ -42,6 +43,18 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 let fetchMock: ReturnType<typeof vi.fn>
+/** The student's profile from the fake /api/profile: skills from a resume, by hand, and from an internship. */
+const profileReply = {
+  ...EMPTY_PROFILE_DATA,
+  skills: [
+    { id: 's1', name: 'python', source: 'resume', createdAt: '2026-12-01T00:00:00.000Z' },
+    { id: 's2', name: 'SQL', source: 'manual', createdAt: '2026-12-01T00:00:00.000Z' },
+  ],
+  experience: [{
+    id: 'e1', title: 'Intern', organization: 'Truist', employmentType: 'Internship', location: '', locationType: '',
+    startMonth: '2026-05', endMonth: '2026-08', current: false, description: '', skills: ['Tableau'],
+  }],
+}
 /** What the fake /api/jobs and /api/careers routes reply in the current test. */
 let apiReply: (url: string) => Promise<Response>
 /** Bodies sent to the fake POST /api/applications. */
@@ -61,6 +74,7 @@ beforeEach(() => {
       return json({ ...input, id: 'new-1', timeline: [] }, 201)
     }
     if (url === '/api/applications') return json([])
+    if (url === '/api/profile') return json(profileReply)
     return apiReply(url)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -70,9 +84,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** URLs of every request except the ones the shared store makes on its own (applications and campus events). */
+/** URLs of every request except the ones the shared store makes on its own (applications, campus events, profile). */
 const liveCalls = () =>
-  fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => !u.startsWith('/api/applications') && !u.startsWith('/api/events'))
+  fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => !/^\/api\/(applications|events|profile)/.test(u))
 const subtitle = () => screen.getByText(/sample opening/)
 const opportunities = () => within(screen.getByRole('region', { name: 'Opportunities for you' }))
 const companies = () => opportunities().queryAllByRole('listitem').map((li) => li.querySelector('.fj-company')?.textContent)
@@ -98,12 +112,16 @@ describe('Find Jobs: layout from the profile and sample data', () => {
     expect(screen.getByText('3 deadlines · October 9–12')).toBeInTheDocument()
   })
 
-  it('shows the first job in the detail panel with skills, timeline, and follow-up', () => {
+  it('shows the first job in the detail panel with skills, timeline, and follow-up', async () => {
     renderWithStore(<JobSearch />)
     expect(detail().getByRole('heading', { name: 'Data Analyst Program' })).toBeInTheDocument()
-    expect(detail().getByText('You match 6 of 9 skills')).toBeInTheDocument()
-    expect(detail().getByRole('progressbar')).toHaveAttribute('aria-valuenow', '6')
+    // Skills the student has, from every source: Excel (onboarding), python (resume), SQL (added), Tableau (internship).
+    expect(await detail().findByText('You match 4 of 9 skills')).toBeInTheDocument()
+    expect(detail().getByRole('progressbar')).toHaveAttribute('aria-valuenow', '4')
     expect(detail().getByText('SQL')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: /Build your next/ })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('Statistics')]),
+    )
     expect(detail().getByText('Sep 22, 2026 · Current')).toBeInTheDocument()
     expect(detail().getByText('Applied 2 weeks ago. Send a follow-up?')).toBeInTheDocument()
     expect(detail().getByText('14 days since Sep 22 · No recruiter reply yet.')).toBeInTheDocument()

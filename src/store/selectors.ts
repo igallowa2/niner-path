@@ -62,13 +62,70 @@ export function skillsFromCourses(state: StoreState, catalog: CourseIndex): Cour
     .sort((a, b) => a.skill.localeCompare(b.skill))
 }
 
-/** Every skill the student has: the ones they added, then the ones from courses (no repeats, any case). */
-export function allSkillsHave(state: StoreState, catalog: CourseIndex): string[] {
-  const all: string[] = []
-  for (const skill of [...state.skills.has, ...skillsFromCourses(state, catalog).map((s) => s.skill)]) {
-    if (!all.some((h) => same(h, skill))) all.push(skill)
+/** Where a skill came from, in the order the profile's Skills section lists the groups. */
+export type SkillGroup = 'manual' | 'resume' | 'items' | 'courses'
+
+export interface SkillEntry {
+  name: string
+  /** The first group the skill came from (each skill is listed once). */
+  group: SkillGroup
+  /** Every place it came from, for "Econometrics · UNC Charlotte": "Added by you", "Your resume", item names, course codes. */
+  sources: string[]
+  /** Set when the skill is in the local "has" list (onboarding answers, "I have this now"). */
+  localName?: string
+  /** Profile skills (database) with this name, so it can be removed. */
+  profileSkillIds: string[]
+}
+
+/** How an item is named in a skill's sources: "Data Analyst Intern at Truist", "UNC Charlotte", ... */
+function itemSources(state: StoreState): { label: string; skills: string[] }[] {
+  const { experience, education, certifications, projects } = state.profileSections.data
+  return [
+    ...experience.map((e) => ({ label: `${e.title} at ${e.organization}`, skills: e.skills })),
+    ...education.map((e) => ({ label: e.school, skills: e.skills })),
+    ...certifications.map((c) => ({ label: c.name, skills: c.skills })),
+    ...projects.map((p) => ({ label: p.name, skills: p.skills })),
+  ]
+}
+
+/**
+ * Every skill the student has, once each (ignoring case), with where it came from:
+ * added by you (onboarding, "I have this now", or added on My Profile), your resume,
+ * your experience/education/certifications/projects, and your completed courses.
+ * This is the one list the app uses to decide what the student "has".
+ */
+export function getSkillInventory(state: StoreState, catalog: CourseIndex): SkillEntry[] {
+  const entries: SkillEntry[] = []
+  const add = (name: string, group: SkillGroup, source: string, extra: Partial<SkillEntry> = {}) => {
+    const clean = name.trim()
+    if (!clean) return
+    let entry = entries.find((e) => same(e.name, clean))
+    if (!entry) {
+      entry = { name: clean, group, sources: [], profileSkillIds: [] }
+      entries.push(entry)
+    }
+    if (!entry.sources.includes(source)) entry.sources.push(source)
+    if (extra.localName) entry.localName = extra.localName
+    if (extra.profileSkillIds) entry.profileSkillIds.push(...extra.profileSkillIds)
   }
-  return all
+
+  const profileSkills = state.profileSections.data.skills
+  for (const name of state.skills.has) add(name, 'manual', 'Added by you', { localName: name })
+  for (const s of profileSkills.filter((p) => p.source !== 'resume')) add(s.name, 'manual', 'Added by you', { profileSkillIds: [s.id] })
+  for (const s of profileSkills.filter((p) => p.source === 'resume')) add(s.name, 'resume', 'Your resume', { profileSkillIds: [s.id] })
+  for (const item of itemSources(state)) for (const name of item.skills) add(name, 'items', item.label)
+  for (const { skill, courses } of skillsFromCourses(state, catalog)) for (const code of courses) add(skill, 'courses', code)
+  return entries
+}
+
+/** Every skill the student has (names only). See getSkillInventory. */
+export function allSkillsHave(state: StoreState, catalog: CourseIndex): string[] {
+  return getSkillInventory(state, catalog).map((e) => e.name)
+}
+
+/** true if the student has this skill (ignoring case). */
+export function hasSkill(have: string[], name: string): boolean {
+  return have.some((h) => same(h, name))
 }
 
 /** Skills on the "to build" list that the student doesn't have yet (from either source). */

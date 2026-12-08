@@ -23,7 +23,7 @@ export class ApiRequestError extends Error {
 }
 
 /** Sends one request and returns the JSON reply. Turns every kind of failure into an ApiRequestError. */
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, {

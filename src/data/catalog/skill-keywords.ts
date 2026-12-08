@@ -9,9 +9,12 @@
 export interface SkillDefinition {
   /** Short name shown in the app. */
   name: string
-  onet: { type: 'Skill' | 'Knowledge' | 'Technology'; element: string }
+  /** Left out for tools and skills we haven't matched to O*NET yet. */
+  onet?: { type: 'Skill' | 'Knowledge' | 'Technology'; element: string }
   /** Words or phrases that suggest the course builds this skill. A trailing * matches word endings. */
   keywords: string[]
+  /** Keywords that must match capital letters exactly (for "R", so the word "r" isn't a match). */
+  exactCaseKeywords?: string[]
 }
 
 export const SKILL_KEYWORDS: SkillDefinition[] = [
@@ -105,4 +108,66 @@ export const SKILL_KEYWORDS: SkillDefinition[] = [
     onet: { type: 'Skill', element: 'Speaking' },
     keywords: ['presentation*', 'oral communication', 'communication skill*', 'business communication*', 'public speaking'],
   },
+]
+
+/**
+ * Tools and skills that show up on resumes. Resume import (src/lib/resume/skills.ts) uses these
+ * plus SKILL_KEYWORDS above. They're kept apart so course tags don't change: words like "R",
+ * "React", and "Excel" ("students excel") would give courses skills they don't teach.
+ * Matching is whole-word and ignores case; names with symbols (C++, C#, .NET) work as written.
+ */
+export const RESUME_SKILL_KEYWORDS: SkillDefinition[] = [
+  // Data and analytics
+  { name: 'Python', keywords: ['python'] },
+  { name: 'pandas', keywords: ['pandas'] },
+  { name: 'NumPy', keywords: ['numpy'] },
+  { name: 'SQL', keywords: ['sql', 'mysql', 'postgresql', 'sql server', 'sqlite'] },
+  { name: 'R', keywords: ['rstudio', 'r programming'], exactCaseKeywords: ['R'] },
+  { name: 'SAS', keywords: ['sas'] },
+  { name: 'SAS Enterprise Miner', keywords: ['sas enterprise miner', 'enterprise miner'] },
+  { name: 'SPSS', keywords: ['spss'] },
+  { name: 'Stata', keywords: ['stata'] },
+  { name: 'MATLAB', keywords: ['matlab'] },
+  { name: 'Excel', keywords: ['excel'] },
+  { name: 'VBA', keywords: ['vba', 'visual basic for applications'] },
+  { name: 'Power BI', keywords: ['power bi', 'powerbi'] },
+  { name: 'DAX', keywords: ['dax'] },
+  { name: 'Tableau', keywords: ['tableau'] },
+  { name: 'Looker', keywords: ['looker'] },
+  { name: 'Alteryx', keywords: ['alteryx'] },
+  { name: 'Google Analytics', keywords: ['google analytics'] },
+  { name: 'Econometrics', keywords: ['econometric*'] },
+  { name: 'Statistical Data Analysis', keywords: ['statistical data analysis', 'statistical analysis'] },
+  { name: 'Data Visualization', keywords: ['data visuali*', 'dashboard*'] },
+  { name: 'Data Cleaning', keywords: ['data cleaning', 'data cleansing', 'data wrangling'] },
+  { name: 'Machine Learning', keywords: ['machine learning', 'scikit-learn'] },
+  // Finance and business
+  { name: 'Financial Analysis', keywords: ['financial analysis', 'financial statement analysis'] },
+  { name: 'Financial Modeling', keywords: ['financial model*', 'discounted cash flow', 'dcf'] },
+  { name: 'Budget Management', keywords: ['budget management', 'budgeting', 'budget planning'] },
+  { name: 'Bloomberg Terminal', keywords: ['bloomberg terminal', 'bloomberg'] },
+  { name: 'QuickBooks', keywords: ['quickbooks'] },
+  { name: 'Salesforce', keywords: ['salesforce'] },
+  { name: 'Smartsheet', keywords: ['smartsheet'] },
+  { name: 'Project Management', keywords: ['project management', 'project manager', 'project planning'] },
+  { name: 'Agile', keywords: ['agile', 'scrum'] },
+  { name: 'Jira', keywords: ['jira'] },
+  { name: 'Workflow Automation', keywords: ['workflow automation', 'automated workflow*', 'process automation', 'power automate', 'zapier'] },
+  { name: 'Microsoft PowerPoint', keywords: ['powerpoint'] },
+  { name: 'Customer Service', keywords: ['customer service'] },
+  // Software and design
+  { name: 'JavaScript', keywords: ['javascript'] },
+  { name: 'TypeScript', keywords: ['typescript'] },
+  { name: 'React', keywords: ['react', 'react.js', 'reactjs'] },
+  { name: 'Node.js', keywords: ['node.js', 'nodejs'] },
+  { name: 'HTML', keywords: ['html', 'html5'] },
+  { name: 'CSS', keywords: ['css', 'css3'] },
+  { name: 'Java', keywords: ['java'] },
+  { name: 'C++', keywords: ['c++'] },
+  { name: 'C#', keywords: ['c#'] },
+  { name: '.NET', keywords: ['.net', 'asp.net'] },
+  { name: 'Git', keywords: ['git'] },
+  { name: 'GitHub', keywords: ['github'] },
+  { name: 'AWS', keywords: ['aws', 'amazon web services'] },
+  { name: 'Figma', keywords: ['figma'] },
 ]

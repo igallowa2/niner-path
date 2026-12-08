@@ -41,6 +41,99 @@ model StatusChange {
 }
 
 // ---------------------------------------------------------------------------
+// My Profile: experience, education, certifications, projects, organizations,
+// and skills. Dates are month/year text ("2026-03"); "" means not set.
+// `skills` columns hold a JSON array of names, e.g. '["SQL","Excel"]'.
+// Kinds and sources are checked in shared/profile.ts (SQLite has no enums).
+//
+// TODO(user accounts, feature/27): there's no User model on this branch yet. When it
+// lands, add `userId` to each model below and scope every query in
+// server/profileRepository.ts to the signed-in user (same as JobApplication).
+// ---------------------------------------------------------------------------
+
+/// A job, internship, or volunteer role.
+model Experience {
+  id             String   @id @default(cuid())
+  title          String
+  organization   String
+  employmentType String   @default("") // one of EMPLOYMENT_TYPES, or ""
+  location       String   @default("")
+  locationType   String   @default("") // one of LOCATION_TYPES, or ""
+  startMonth     String // YYYY-MM
+  endMonth       String   @default("") // YYYY-MM, or "" when current
+  current        Boolean  @default(false)
+  description    String   @default("")
+  skills         String   @default("[]") // JSON array of skill names
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Education {
+  id           String   @id @default(cuid())
+  school       String
+  degree       String   @default("")
+  fieldOfStudy String   @default("")
+  startMonth   String   @default("")
+  endMonth     String   @default("")
+  activities   String   @default("") // activities and societies
+  description  String   @default("")
+  skills       String   @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// A license or certification.
+model Certification {
+  id              String   @id @default(cuid())
+  name            String
+  issuer          String
+  issueMonth      String // YYYY-MM
+  expirationMonth String   @default("") // "" = doesn't expire
+  credentialId    String   @default("")
+  credentialUrl   String   @default("")
+  skills          String   @default("[]")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Project {
+  id             String   @id @default(cuid())
+  name           String
+  startMonth     String   @default("")
+  endMonth       String   @default("")
+  current        Boolean  @default(false)
+  description    String   @default("")
+  url            String   @default("")
+  skills         String   @default("[]")
+  associatedWith String   @default("") // "experience:<id>", "education:<id>", or ""
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+/// A club or professional organization the student belongs to.
+model Organization {
+  id             String   @id @default(cuid())
+  name           String
+  position       String   @default("")
+  startMonth     String   @default("")
+  endMonth       String   @default("")
+  current        Boolean  @default(false)
+  associatedWith String   @default("")
+  description    String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+/// A skill on the profile. source: "manual" (added by the student), "resume" (resume import),
+/// or "profile" (copied from the profile answers).
+model ProfileSkill {
+  id        String   @id @default(cuid())
+  name      String
+  source    String   @default("manual")
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
 // Course catalog: colleges, programs (majors, minors, ...), their requirements,
 // and courses. Filled from prisma/catalog.json, which `npm run catalog:import`
 // builds from the official UNC Charlotte catalog. See docs/catalog-import.md.

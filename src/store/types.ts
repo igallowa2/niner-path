@@ -5,6 +5,7 @@
 import type { CompletedCourse } from '../lib/catalog/types'
 import type { StudentProfile } from '../lib/profile'
 import type { CampusEventItem, EventSource, SourceStatus } from '../../shared/events'
+import type { ProfileData } from '../../shared/profile'
 import type { Application } from '../types'
 
 /** The student's onboarding answers that the dashboard uses. Read-only here: edit them in onboarding. */
@@ -59,6 +60,13 @@ export interface EventsSlice {
   sources: Record<EventSource, SourceStatus>
 }
 
+/** My Profile (experience, education, ... and profile skills) lives in the database. The store keeps the latest copy. */
+export interface ProfileSectionsSlice {
+  status: 'loading' | 'ready' | 'error'
+  error: string
+  data: ProfileData
+}
+
 export interface SkillsSlice {
   /** Skills the student already has (starts from their onboarding answers). */
   has: string[]
@@ -86,6 +94,8 @@ export interface StoreState {
   coursePlan: SemesterPlan[]
   applications: ApplicationsSlice
   events: EventsSlice
+  /** My Profile sections and profile skills, from the API. */
+  profileSections: ProfileSectionsSlice
   /** Ids of events the student marked "Going". Saved in Niner Path only, not an RSVP on NinerEngage. */
   goingEventIds: string[]
   skills: SkillsSlice

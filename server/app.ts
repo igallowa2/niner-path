@@ -4,6 +4,14 @@
  *   POST   /api/applications                  -> 201 Application, or 400 { errors: {field: message} }
  *   PATCH  /api/applications/:id/status       -> Application, or 400 / 404 { error }
  *   DELETE /api/applications/:id              -> 204, or 404 { error }
+ *   GET    /api/profile                       -> ProfileData (every section and skill)
+ *   GET    /api/profile/skills                -> ProfileSkill[]
+ *   POST   /api/profile/skills                -> 201 ProfileSkill[] (only the new ones), or 400 { errors }
+ *   DELETE /api/profile/skills/:id            -> 204, or 404 { error }
+ *   GET    /api/profile/:section              -> items (experience, education, certifications, projects, organizations)
+ *   POST   /api/profile/:section              -> 201 item, or 400 { errors: {field: message} }
+ *   PUT    /api/profile/:section/:id          -> item, or 400 / 404
+ *   DELETE /api/profile/:section/:id          -> 204, or 404 { error }
  *   GET    /api/jobs?what=...&where=...&page=1 -> JobSearchResponse
  *   GET    /api/careers?keyword=...           -> CareerSearchResponse
  *   GET    /api/colleges, /api/programs[?college&type&search], /api/programs/:id
@@ -33,6 +41,18 @@ import {
 } from './applicationRepository'
 import { CatalogNotFoundError, getCourse, getProgram, listColleges, listCourses, listPrograms } from './catalogRepository'
 import { TtlCache } from './cache'
+import {
+  addSkills,
+  createItem,
+  deleteItem,
+  deleteSkill,
+  getProfileData,
+  listSection,
+  listSkills,
+  ProfileNotFoundError,
+  ProfileValidationError,
+  updateItem,
+} from './profileRepository'
 import { ApiError, isConfigured } from './errors'
 import { fetchAllClubs } from './ninerEngage'
 import { searchOnet } from './onet'
@@ -125,6 +145,43 @@ export function createApp(config: AppConfig = {}) {
   // 204 No Content = deleted. 404 if the id does not exist.
   app.delete('/api/applications/:id', async (req, res) => {
     await deleteApplication(req.params.id)
+    res.status(204).end()
+  })
+
+  // ---- My Profile (database) ----
+
+  app.get('/api/profile', async (_req, res) => {
+    res.json(await getProfileData())
+  })
+
+  // Skills come first so "skills" isn't read as a section name below.
+  app.get('/api/profile/skills', async (_req, res) => {
+    res.json(await listSkills())
+  })
+
+  app.post('/api/profile/skills', async (req, res) => {
+    res.status(201).json(await addSkills(req.body))
+  })
+
+  app.delete('/api/profile/skills/:id', async (req, res) => {
+    await deleteSkill(req.params.id)
+    res.status(204).end()
+  })
+
+  app.get('/api/profile/:section', async (req, res) => {
+    res.json(await listSection(req.params.section))
+  })
+
+  app.post('/api/profile/:section', async (req, res) => {
+    res.status(201).json(await createItem(req.params.section, req.body))
+  })
+
+  app.put('/api/profile/:section/:id', async (req, res) => {
+    res.json(await updateItem(req.params.section, req.params.id, req.body))
+  })
+
+  app.delete('/api/profile/:section/:id', async (req, res) => {
+    await deleteItem(req.params.section, req.params.id)
     res.status(204).end()
   })
 
@@ -277,8 +334,8 @@ export function createApp(config: AppConfig = {}) {
   // Turn every error into a JSON reply the React app understands.
   // Application routes reply { error: "message" } or { errors: {...} }; jobs/careers reply ApiErrorBody.
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof ValidationError) return void res.status(400).json({ errors: err.errors })
-    if (err instanceof NotFoundError || err instanceof CatalogNotFoundError) return void res.status(404).json({ error: err.message })
+    if (err instanceof ValidationError || err instanceof ProfileValidationError) return void res.status(400).json({ errors: err.errors })
+    if (err instanceof NotFoundError || err instanceof CatalogNotFoundError || err instanceof ProfileNotFoundError) return void res.status(404).json({ error: err.message })
     if (err instanceof SyntaxError) return void res.status(400).json({ error: 'Request body must be valid JSON.' })
     if (err instanceof ApiError) {
       res.status(err.status).json({ error: { code: err.code, message: err.message } } satisfies ApiErrorBody)
@@ -286,8 +343,8 @@ export function createApp(config: AppConfig = {}) {
     }
     // Unexpected bug: log a short note (never the request URL, which could contain keys).
     console.error('Unexpected server error:', err instanceof Error ? err.name : typeof err)
-    // The app's own data routes (applications, catalog) reply { error: "message" }.
-    if (/^\/api\/(applications|colleges|programs|courses)/.test(req.path)) {
+    // The app's own data routes (applications, profile, catalog) reply { error: "message" }.
+    if (/^\/api\/(applications|profile|colleges|programs|courses)/.test(req.path)) {
       res.status(500).json({ error: 'Something went wrong on the server.' })
       return
     }

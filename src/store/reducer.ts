@@ -6,6 +6,7 @@ import { normalizeCode } from '../lib/catalog/progress'
 import type { CompletedCourse } from '../lib/catalog/types'
 import type { CatalogClub } from '../../shared/clubs'
 import type { EventsResponse } from '../../shared/events'
+import type { ProfileData, ProfileSkill, SectionItem, SectionKey } from '../../shared/profile'
 import type { Application } from '../types'
 import type { Club, PlannedCourse, SavedState, StoreState } from './types'
 
@@ -17,6 +18,14 @@ export type Action =
   | { type: 'applications/added'; app: Application }
   | { type: 'applications/updated'; app: Application }
   | { type: 'applications/removed'; id: string }
+  // My Profile (saved on the server first, like applications)
+  | { type: 'profile/loading' }
+  | { type: 'profile/loaded'; data: ProfileData }
+  | { type: 'profile/failed'; error: string }
+  | { type: 'profile/itemSaved'; section: SectionKey; item: SectionItem<SectionKey> }
+  | { type: 'profile/itemDeleted'; section: SectionKey; id: string }
+  | { type: 'profile/skillsAdded'; skills: ProfileSkill[] }
+  | { type: 'profile/skillDeleted'; id: string }
   // Degree
   | { type: 'degree/addCourse'; course: CompletedCourse }
   | { type: 'degree/updateCourse'; code: string; changes: Partial<Omit<CompletedCourse, 'code'>> }
@@ -31,6 +40,7 @@ export type Action =
   | { type: 'events/toggleGoing'; id: string }
   // Skills, involvement
   | { type: 'skills/markLearned'; skill: string }
+  | { type: 'skills/removeHave'; skill: string }
   | { type: 'skills/addTarget'; skill: string }
   | { type: 'involvement/toggleJoined'; id: string }
   | { type: 'clubs/toggleInterest'; interest: string }
@@ -128,6 +138,8 @@ export function reducer(state: StoreState, action: Action): StoreState {
         skills: { has: has.includes(action.skill) ? has : [...has, action.skill], target: target.filter((s) => s !== action.skill) },
       }
     }
+    case 'skills/removeHave':
+      return { ...state, skills: { ...state.skills, has: state.skills.has.filter((s) => s !== action.skill) } }
     case 'skills/addTarget': {
       const skill = action.skill.trim()
       const { has, target } = state.skills
@@ -162,6 +174,37 @@ export function reducer(state: StoreState, action: Action): StoreState {
     }
     case 'clubs/leave':
       return { ...state, involvement: state.involvement.filter((c) => c.id !== action.id) }
+
+    case 'profile/loading':
+      return { ...state, profileSections: { ...state.profileSections, status: 'loading', error: '' } }
+    case 'profile/loaded':
+      return { ...state, profileSections: { status: 'ready', error: '', data: action.data } }
+    case 'profile/failed':
+      return { ...state, profileSections: { ...state.profileSections, status: 'error', error: action.error } }
+    case 'profile/itemSaved': {
+      const data = state.profileSections.data
+      const list = data[action.section] as SectionItem<SectionKey>[]
+      const exists = list.some((i) => i.id === action.item.id)
+      const next = exists ? list.map((i) => (i.id === action.item.id ? action.item : i)) : [...list, action.item]
+      return { ...state, profileSections: { ...state.profileSections, data: { ...data, [action.section]: next } } }
+    }
+    case 'profile/itemDeleted': {
+      const data = { ...state.profileSections.data }
+      ;(data[action.section] as SectionItem<SectionKey>[]) = (data[action.section] as SectionItem<SectionKey>[]).filter((i) => i.id !== action.id)
+      // Projects and organizations that pointed to a deleted experience or education entry no longer do (same as the server).
+      const link = `${action.section}:${action.id}`
+      data.projects = data.projects.map((p) => (p.associatedWith === link ? { ...p, associatedWith: '' } : p))
+      data.organizations = data.organizations.map((o) => (o.associatedWith === link ? { ...o, associatedWith: '' } : o))
+      return { ...state, profileSections: { ...state.profileSections, data } }
+    }
+    case 'profile/skillsAdded': {
+      const data = state.profileSections.data
+      return { ...state, profileSections: { ...state.profileSections, data: { ...data, skills: [...data.skills, ...action.skills] } } }
+    }
+    case 'profile/skillDeleted': {
+      const data = state.profileSections.data
+      return { ...state, profileSections: { ...state.profileSections, data: { ...data, skills: data.skills.filter((s) => s.id !== action.id) } } }
+    }
 
     case 'sample/clear':
       // Keep the student's own picks (interests and real clubs they joined); clear only the sample data.

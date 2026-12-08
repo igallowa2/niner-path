@@ -5,6 +5,7 @@
 import type { JobListing } from '../../shared/api'
 import type { Opportunity } from '../data/sampleJobs'
 import { guessJobType } from './jobs'
+import { sameSkill } from '../../shared/profile'
 
 // ---------- Filters ----------
 
@@ -247,4 +248,13 @@ export function isFilterPrefs(value: unknown): value is FilterPrefs {
     Array.isArray(v.selected) &&
     v.selected.every((f) => (ALL_FILTERS as string[]).includes(f))
   )
+}
+
+/**
+ * Marks each skill a job asks for as "have" or not from the student's real skills
+ * (allSkillsHave in src/store/selectors.ts), ignoring case.
+ * TODO(team): the match % on sample openings is still the preset sample score.
+ */
+export function withStudentSkills(job: Opportunity, have: string[]): Opportunity {
+  return { ...job, skills: job.skills.map((s) => ({ ...s, have: have.some((h) => sameSkill(h, s.name)) })) }
 }

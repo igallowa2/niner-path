@@ -18,6 +18,7 @@ import {
   resultsSummary,
   strongMatchCount,
   wantsRemote,
+  withStudentSkills,
   writeStored,
   type FilterGroupId,
   type FilterId,
@@ -28,6 +29,7 @@ import {
 import { isAlreadyTracked, jobToApplication, opportunityToApplication } from '../lib/jobs'
 import { getProfile, profileSummary } from '../lib/profile'
 import { useStore } from '../store/hooks'
+import { allSkillsHave, catalogOf } from '../store/selectors'
 import type { ApplicationInput } from '../types'
 import { FiltersPanel } from './find-jobs/FiltersPanel'
 import { LiveJobCard, OpportunityCard } from './find-jobs/JobCards'
@@ -63,7 +65,7 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
   const [live, setLive] = useState<LiveState>({ kind: 'idle' })
   const latestRequest = useRef(0) // ignore replies from older live searches
   // Applications already in the Job Tracker (from the shared store), so saved jobs show a filled icon and aren't added twice.
-  const { state: store, addApplication } = useStore()
+  const { state: store, addApplication, degreeProgram } = useStore()
   const tracked = store.applications.items
   // Newest saved job first (the API sends newest first).
   const recentlySaved = tracked.find((a) => a.status === 'Saved')?.company ?? ''
@@ -293,7 +295,7 @@ export function JobSearch({ initialWhat = '', autoSearch = false }: Props) {
         </div>
 
         <div className="fj-detail-col" ref={detailRef}>
-          {shownSample && <OpportunityDetail job={shownSample} asOf={SAMPLE_AS_OF} />}
+          {shownSample && <OpportunityDetail job={withStudentSkills(shownSample, allSkillsHave(store, catalogOf(degreeProgram.data)))} asOf={SAMPLE_AS_OF} />}
           {shownLive && (
             <LiveJobDetail
               job={shownLive}

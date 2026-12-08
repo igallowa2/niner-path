@@ -12,7 +12,8 @@ import { AppShell } from './components/shell/AppShell'
 import { EventsPage } from './components/pages/EventsPage'
 import { GetInvolved } from './components/pages/GetInvolved'
 import { SkillBuilder } from './components/pages/SkillBuilder'
-import { AskNinerPath, MyProfile, Settings } from './components/pages/ComingSoon'
+import { AskNinerPath, Settings } from './components/pages/ComingSoon'
+import { MyProfile } from './components/profile/ProfilePage'
 import { StoreProvider } from './store/StoreProvider'
 
 export default function App() {

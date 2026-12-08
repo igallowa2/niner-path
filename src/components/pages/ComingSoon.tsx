@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { profileSummary } from '../../lib/profile'
 import { useStore } from '../../store/hooks'
 import '../dashboard/dashboard.css'
 
@@ -22,18 +21,6 @@ export function AskNinerPath() {
     <Placeholder title="Ask Niner Path">
       <p className="card-note">You'll be able to ask questions about your degree and career plans here. This page is coming soon.</p>
       <a className="np-button secondary" href="#/dashboard">Back to dashboard</a>
-    </Placeholder>
-  )
-}
-
-export function MyProfile() {
-  const { profile } = useStore().state
-  return (
-    <Placeholder title="My Profile">
-      <p><strong>{[profile.firstName, profile.lastName].filter(Boolean).join(' ')}</strong></p>
-      <p className="card-note">{profileSummary(profile)}</p>
-      <p className="card-note">A full profile page is coming soon. For now you can change your answers from onboarding.</p>
-      <a className="np-button primary" href="#/onboarding">Edit my profile</a>
     </Placeholder>
   )
 }

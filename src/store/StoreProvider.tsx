@@ -5,6 +5,8 @@
  * - profile: the onboarding answers (src/lib/onboarding.ts), read when the app opens.
  * - applications: the database, through the API (src/lib/storage.ts). Changes are saved on
  *   the server first, then copied into the store, so every page sees them right away.
+ * - profileSections: My Profile (experience, education, ... and profile skills), from the database
+ *   through the API (src/lib/profileApi.ts). Saved on the server first, then copied in, like applications.
  * - events: NinerEngage + Campus Events, through the API (src/lib/events.ts). Only the ids of
  *   events marked "Going" are saved.
  * - degree, coursePlan, goingEventIds, skills, involvement: saved in this browser (localStorage).
@@ -16,6 +18,8 @@ import { useDegreeProgram } from '../lib/catalog/data'
 import { loadEvents } from '../lib/events'
 import { loadOnboarding } from '../lib/onboarding'
 import { getProfile } from '../lib/profile'
+import { addProfileSkills, deleteProfileItem, deleteProfileSkill, loadProfileData, saveProfileItem } from '../lib/profileApi'
+import { EMPTY_PROFILE_DATA, type SectionInputs, type SectionKey, type SkillSource } from '../../shared/profile'
 import {
   appendApplication,
   deleteApplication,
@@ -93,6 +97,7 @@ function init(sampleData: boolean): StoreState {
     profile,
     applications: { status: 'loading', error: '', items: [] },
     events: { status: 'loading', error: '', items: [], sources: { engage: 'unavailable', campus: 'unavailable' } },
+    profileSections: { status: 'loading', error: '', data: EMPTY_PROFILE_DATA },
     ...loadSavedState(profile, sampleData),
   }
 }
@@ -153,6 +158,20 @@ export function StoreProvider({ children, sampleData = true }: Props) {
     return () => { requests.current++ }
   }, [loadEventList])
 
+  // And My Profile.
+  const latestProfileRequest = useRef(0)
+  const loadProfileSections = useCallback(() => {
+    const id = ++latestProfileRequest.current
+    loadProfileData()
+      .then((data) => { if (id === latestProfileRequest.current) dispatch({ type: 'profile/loaded', data }) })
+      .catch((err) => { if (id === latestProfileRequest.current) dispatch({ type: 'profile/failed', error: errorText(err) }) })
+  }, [])
+  useEffect(() => {
+    loadProfileSections()
+    const requests = latestProfileRequest
+    return () => { requests.current++ }
+  }, [loadProfileSections])
+
   const value = useMemo<StoreValue>(
     () => ({
       state,
@@ -181,8 +200,30 @@ export function StoreProvider({ children, sampleData = true }: Props) {
         dispatch({ type: 'applications/loading' })
         loadApps()
       },
+      async saveProfileItem<K extends SectionKey>(section: K, values: SectionInputs[K], id?: string) {
+        const item = await saveProfileItem(section, values, id)
+        dispatch({ type: 'profile/itemSaved', section, item })
+        return item
+      },
+      async deleteProfileItem(section: SectionKey, id: string) {
+        await deleteProfileItem(section, id)
+        dispatch({ type: 'profile/itemDeleted', section, id })
+      },
+      async addProfileSkills(names: string[], source: SkillSource) {
+        const skills = await addProfileSkills(names, source)
+        dispatch({ type: 'profile/skillsAdded', skills })
+        return skills
+      },
+      async deleteProfileSkill(id: string) {
+        await deleteProfileSkill(id)
+        dispatch({ type: 'profile/skillDeleted', id })
+      },
+      reloadProfile() {
+        dispatch({ type: 'profile/loading' })
+        loadProfileSections()
+      },
     }),
-    [state, now, degreeProgram, loadApps, loadEventList],
+    [state, now, degreeProgram, loadApps, loadEventList, loadProfileSections],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
